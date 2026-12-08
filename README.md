@@ -79,7 +79,12 @@ Express_Delivery_Eligibility/
 │       ├── 0003-plateforme-de-deploiement.md
 │       ├── 0004-cloud-on-premise-ou-local.md
 │       ├── 0005-strategie-de-deploiement.md
-│       └── 0006-choix-base-de-donnees-source-commandes.md
+│       ├── 0006-choix-base-de-donnees-source-commandes.md
+│       ├── 0007-securisation-entrees-sorties-acces-donnees.md
+│       ├── 0008-monitoring-metriques.md
+│       ├── 0009-monitoring-traces.md
+│       ├── 0010-monitoring-logs.md
+│       └── 0011-monitoring-performance-ml.md
 ├── notebooks/
 │   └── project_test_v1_final_final2.ipynb  # Original experimental notebook
 ├── src/
@@ -420,3 +425,8 @@ flowchart LR
 - [ADR 0004 - Cloud, On-Premise, or Local Environment?](docs/adr/0004-cloud-on-premise-ou-local.md)
 - [ADR 0005 - Deployment Strategy & Environments (GitFlow, IaC & CI/CD)](docs/adr/0005-strategie-de-deploiement.md)
 - [ADR 0006 - Database Choice (PostgreSQL vs. MongoDB vs. Other)](docs/adr/0006-choix-base-de-donnees-source-commandes.md)
+- [ADR 0007 - Securing Inputs, Outputs, and Data Access](docs/adr/0007-securisation-entrees-sorties-acces-donnees.md)
+- [ADR 0008 - Monitoring Solution: Metrics (Prometheus)](docs/adr/0008-monitoring-metriques.md)
+- [ADR 0009 - Monitoring Solution: Traces (OpenTelemetry)](docs/adr/0009-monitoring-traces.md)
+- [ADR 0010 - Monitoring Solution: Logs (Semi-Structured Stdout)](docs/adr/0010-monitoring-logs.md)
+- [ADR 0011 - Monitoring Solution: ML Performance (MLflow + Prometheus)](docs/adr/0011-monitoring-performance-ml.md)
