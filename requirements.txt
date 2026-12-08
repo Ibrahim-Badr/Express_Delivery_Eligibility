@@ -23,3 +23,8 @@ pylint
 # Database & Infrastructure
 sqlalchemy
 psycopg[binary]
+pika
+
+# Observability
+prometheus-client
+opentelemetry-api

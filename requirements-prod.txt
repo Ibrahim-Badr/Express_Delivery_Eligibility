@@ -10,4 +10,7 @@ scikit-learn
 joblib
 sqlalchemy
 psycopg[binary]
+pika
 mlflow
+prometheus-client
+opentelemetry-api
