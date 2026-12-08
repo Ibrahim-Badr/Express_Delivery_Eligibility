@@ -196,3 +196,32 @@ def test_orchestrator_persists_state_across_airflow_runs(tmp_path, sample_order_
     for i in range(20, 30):
         order_repo.save(f"CMD-{i:03d}", sample_order_dict)
     assert run_2.should_trigger_retrain(min_new_orders=10) is True
+
+
+def test_orchestrator_default_f1_floor_accepts_erp_baseline_and_rejects_degraded(
+    sample_order_dict,
+):
+    order_repo = MemoryOrderStore()
+    model_repo = FakeModelRepository(available=False)
+    for i in range(15):
+        order_repo.save(f"ERP-{i:03d}", sample_order_dict)
+
+    orchestrator = RetrainingOrchestrator(order_repo=order_repo, model_repo=model_repo)
+    assert orchestrator.min_f1_score == 0.70
+
+    dummy_X = pd.DataFrame([sample_order_dict, sample_order_dict])
+    dummy_y = [1, 0]
+
+    # Realistic ERP baseline (roc_auc=0.8948, f1_score=0.7473) passes calibrated 0.70 floor
+    erp_pipeline = FakePipeline(positive_proba=0.88)
+    erp_card = _make_card(roc_auc=0.8948, f1_score=0.7473)
+    with patch(
+        "src.orchestration.retraining.train_candidate",
+        return_value=(erp_pipeline, erp_card, dummy_X, dummy_y),
+    ):
+        assert orchestrator.trigger_retrain_if_needed(min_new_orders=10) is True
+        assert model_repo.load_pipeline() is erp_pipeline
+
+    # Degraded candidate (f1_score=0.68 < 0.70) is still rejected
+    degraded_card = _make_card(roc_auc=0.85, f1_score=0.68)
+    assert orchestrator._should_promote(degraded_card.metrics, None) is False

@@ -147,7 +147,7 @@ Express_Delivery_Eligibility/
 │           ├── orders.py                   # POST /v1/orders & GET /v1/orders/{order_id}
 │           ├── predictions.py              # POST /v1/predictions, /batch, GET /v1/predictions/{order_id}
 │           └── streaming.py                # GET /dashboard, SSE /v1/stream/deliveries, /recent, /simulate
-├── tests/                                  # Automated Pytest suite (35 tests)
+├── tests/                                  # Automated Pytest suite (36 tests)
 │   ├── conftest.py                         # Shared fixtures, FakePipeline & FakeModelRepository
 │   ├── etl/
 │   │   └── test_cleaning.py                # Validation, mixed-unit scaling, deterministic labeling & feature contract
@@ -277,7 +277,7 @@ Services orchestrated:
 ## 6. Complete Local Testing Guide (All Layers)
 
 ### Layer 1: Automated Unit & Contract Tests (Pytest)
-Run all 35 automated unit, contract, and integration tests:
+Run all 36 automated unit, contract, and integration tests:
 ```bash
 python -m pytest -v
 ```
