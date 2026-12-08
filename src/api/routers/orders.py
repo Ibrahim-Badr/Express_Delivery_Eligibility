@@ -1,4 +1,5 @@
 import logging
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -12,6 +13,7 @@ from src.core.dependencies import (
     get_prediction_store,
 )
 from src.core.errors import NotFoundError
+from src.core.observability import record_prediction_metrics, tracer
 from src.etl.cleaning import normalize_order_payload
 from src.infra.abstractions.model_repository import ModelRepository
 from src.infra.abstractions.order_repository import OrderRepository
@@ -33,9 +35,27 @@ def process_prediction_task(
     try:
         pipeline = model_repo.load_pipeline()
         normalized = normalize_order_payload(order_data)
-        start_time = datetime.now()
-        pred_res = predict_single_order(pipeline, normalized)
-        latency = (datetime.now() - start_time).total_seconds() * 1000
+        start_time = time.perf_counter()
+        with tracer.start_as_current_span("ml.predict") as span:
+            span.set_attribute("ml.order_id", order_id)
+            pred_res = predict_single_order(pipeline, normalized)
+            latency_seconds = time.perf_counter() - start_time
+            span.set_attribute("ml.decision", pred_res["decision"])
+            span.set_attribute("ml.probability", float(pred_res["probability"]))
+
+        latency_ms = round(latency_seconds * 1000, 2)
+        record_prediction_metrics(
+            decision=pred_res["decision"],
+            probability=float(pred_res["probability"]),
+            latency_seconds=latency_seconds,
+        )
+        logger.info(
+            "event=prediction_computed order_id=%s decision=%s probability=%.4f latency_ms=%.2f",
+            order_id,
+            pred_res["decision"],
+            float(pred_res["probability"]),
+            latency_ms,
+        )
 
         prediction = Prediction(
             order_id=order_id,
@@ -44,11 +64,11 @@ def process_prediction_task(
             probability=pred_res["probability"],
             model_version=settings.model_version,
             predicted_at=datetime.now(timezone.utc),
-            latency_ms=round(latency, 2),
+            latency_ms=latency_ms,
         )
         pred_store.save(order_id, prediction.model_dump(mode="json"))
     except Exception as exc:
-        logger.error("Error during asynchronous prediction task for %s: %s", order_id, exc)
+        logger.error("event=prediction_failed order_id=%s error=%s", order_id, exc)
 
 
 @router.post("", response_model=OrderAccepted, status_code=202)

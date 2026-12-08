@@ -100,7 +100,8 @@ Express_Delivery_Eligibility/
 │   │   ├── constants.py                    # Single source of truth for FEATURE_COLUMNS
 │   │   ├── dependencies.py                 # Composition root for FastAPI Depends()
 │   │   ├── errors.py                       # Custom domain exceptions
-│   │   └── logging.py                      # Application logging setup
+│   │   ├── logging.py                      # Semi-structured stdout logging with trace_id filter
+│   │   └── observability.py                # Prometheus HTTP/ML metrics & OpenTelemetry API tracer
 │   ├── etl/                                # Data validation, cleaning & feature engineering
 │   │   ├── __init__.py
 │   │   ├── cleaning.py                     # validate_dataset(), clean_orders_data(), deterministic labels & row-wise scaling
@@ -141,11 +142,12 @@ Express_Delivery_Eligibility/
 │       │   └── __init__.py
 │       └── routers/                        # Versioned non-blocking route handlers
 │           ├── health.py                   # GET /health & GET /health/ready
+│           ├── metrics.py                  # GET /metrics (Prometheus text exposition format)
 │           ├── model.py                    # GET /v1/model
 │           ├── orders.py                   # POST /v1/orders & GET /v1/orders/{order_id}
 │           ├── predictions.py              # POST /v1/predictions, /batch, GET /v1/predictions/{order_id}
 │           └── streaming.py                # GET /dashboard, SSE /v1/stream/deliveries, /recent, /simulate
-├── tests/                                  # Automated Pytest suite (33 tests)
+├── tests/                                  # Automated Pytest suite (35 tests)
 │   ├── conftest.py                         # Shared fixtures, FakePipeline & FakeModelRepository
 │   ├── etl/
 │   │   └── test_cleaning.py                # Validation, mixed-unit scaling, deterministic labeling & feature contract
@@ -209,6 +211,7 @@ Once the server is running (`python -m src.cli serve`), interactive documentatio
 | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | Liveness probe (process is alive) | `200` |
 | `GET` | `/health/ready` | Readiness probe (checks if ML model is loaded) | `200`, `503` |
+| `GET` | `/metrics` | Prometheus metrics scrape endpoint (HTTP RED + ML performance metrics) | `200` |
 | `POST` | `/predict` | Predict single order eligibility (lite alias) | `200`, `422`, `503` |
 | `POST` | `/v1/predictions` | Predict single order eligibility and persist result | `200`, `422`, `503` |
 | `POST` | `/v1/predictions/batch` | Predict batch of orders (up to 1000) | `200`, `422`, `503` |
@@ -274,7 +277,7 @@ Services orchestrated:
 ## 6. Complete Local Testing Guide (All Layers)
 
 ### Layer 1: Automated Unit & Contract Tests (Pytest)
-Run all 33 automated unit, contract, and integration tests:
+Run all 35 automated unit, contract, and integration tests:
 ```bash
 python -m pytest -v
 ```
