@@ -472,7 +472,7 @@
       <section id="panel-monitoring" class="panel hidden stack" role="tabpanel" aria-labelledby="tab-monitoring">
         <div class="grid-4">
           <div class="card">
-            <div class="kpi-label">HTTP Requests (ADR-0008)</div>
+            <div class="kpi-label">HTTP Requests</div>
             <div id="m-http-total" class="kpi-value tabular">0</div>
             <div id="m-http-err" class="kpi-sub text-ok">0.0% error rate</div>
           </div>
@@ -497,7 +497,7 @@
           <div class="card">
             <div class="header-top">
               <div>
-                <h2>Probability Distribution (ADR-0011 Drift)</h2>
+                <h2>Probability Distribution (ML Drift)</h2>
                 <p class="subtitle">Live Prometheus <code class="mono">ml_prediction_probability</code> buckets</p>
               </div>
               <button type="button" onclick="refreshMonitoring()">Refresh</button>
@@ -510,7 +510,7 @@
           </div>
 
           <div class="card">
-            <h2>HTTP Route Breakdown (ADR-0008)</h2>
+            <h2>HTTP Route Breakdown</h2>
             <p class="subtitle" style="margin-bottom:0.75rem;">Bounded route templates from <code class="mono">http_requests_total</code></p>
             <div style="overflow-x:auto;">
               <table>
@@ -526,7 +526,7 @@
         <div class="card">
           <div class="header-top">
             <div>
-              <h2>Recent Correlated Events (ADR-0009 Traces &amp; ADR-0010 Logs)</h2>
+              <h2>Recent Correlated Events (Traces &amp; Logs)</h2>
               <p class="subtitle">Standard semi-structured stdout format with <code class="mono">trace_id</code> correlation</p>
             </div>
           </div>

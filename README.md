@@ -74,17 +74,17 @@ Express_Delivery_Eligibility/
 │   ├── SECURITY.md                         # Security policy, vulnerability reporting & hardening practices
 │   ├── CODE_OF_CONDUCT.md                  # Contributor Covenant Code of Conduct
 │   └── adr/                                # Architecture Decision Records (ADRs)
-│       ├── 0001-stockage-des-commandes.md
-│       ├── 0002-stockage-des-artefacts-de-modele.md
-│       ├── 0003-plateforme-de-deploiement.md
-│       ├── 0004-cloud-on-premise-ou-local.md
-│       ├── 0005-strategie-de-deploiement.md
-│       ├── 0006-choix-base-de-donnees-source-commandes.md
-│       ├── 0007-securisation-entrees-sorties-acces-donnees.md
-│       ├── 0008-monitoring-metriques.md
+│       ├── 0001-order-storage.md
+│       ├── 0002-model-artifact-storage.md
+│       ├── 0003-deployment-platform.md
+│       ├── 0004-cloud-on-premise-or-local.md
+│       ├── 0005-deployment-strategy.md
+│       ├── 0006-database-choice.md
+│       ├── 0007-securing-inputs-outputs-data-access.md
+│       ├── 0008-monitoring-metrics.md
 │       ├── 0009-monitoring-traces.md
 │       ├── 0010-monitoring-logs.md
-│       └── 0011-monitoring-performance-ml.md
+│       └── 0011-monitoring-ml-performance.md
 ├── notebooks/
 │   └── project_test_v1_final_final2.ipynb  # Original experimental notebook
 ├── src/
@@ -424,14 +424,14 @@ flowchart LR
 
 ## 8. Architecture Decision Records (ADRs)
 
-- [ADR 0001 - Order Storage (OrderRepository & Adapters)](docs/adr/0001-stockage-des-commandes.md)
-- [ADR 0002 - Model Artifact Storage (FileModelRepository & MLflow)](docs/adr/0002-stockage-des-artefacts-de-modele.md)
-- [ADR 0003 - Deployment Platform Choice (Docker & Azure IaaS/PaaS)](docs/adr/0003-plateforme-de-deploiement.md)
-- [ADR 0004 - Cloud, On-Premise, or Local Environment?](docs/adr/0004-cloud-on-premise-ou-local.md)
-- [ADR 0005 - Deployment Strategy & Environments (GitFlow, IaC & CI/CD)](docs/adr/0005-strategie-de-deploiement.md)
-- [ADR 0006 - Database Choice (PostgreSQL vs. MongoDB vs. Other)](docs/adr/0006-choix-base-de-donnees-source-commandes.md)
-- [ADR 0007 - Securing Inputs, Outputs, and Data Access](docs/adr/0007-securisation-entrees-sorties-acces-donnees.md)
-- [ADR 0008 - Monitoring Solution: Metrics (Prometheus)](docs/adr/0008-monitoring-metriques.md)
+- [ADR 0001 - Order Storage (OrderRepository & Adapters)](docs/adr/0001-order-storage.md)
+- [ADR 0002 - Model Artifact Storage (FileModelRepository & MLflow)](docs/adr/0002-model-artifact-storage.md)
+- [ADR 0003 - Deployment Platform Choice (Docker & Azure IaaS/PaaS)](docs/adr/0003-deployment-platform.md)
+- [ADR 0004 - Cloud, On-Premise, or Local Environment?](docs/adr/0004-cloud-on-premise-or-local.md)
+- [ADR 0005 - Deployment Strategy & Environments (GitFlow, IaC & CI/CD)](docs/adr/0005-deployment-strategy.md)
+- [ADR 0006 - Database Choice (PostgreSQL vs. MongoDB vs. Other)](docs/adr/0006-database-choice.md)
+- [ADR 0007 - Securing Inputs, Outputs, and Data Access](docs/adr/0007-securing-inputs-outputs-data-access.md)
+- [ADR 0008 - Monitoring Solution: Metrics (Prometheus)](docs/adr/0008-monitoring-metrics.md)
 - [ADR 0009 - Monitoring Solution: Traces (OpenTelemetry)](docs/adr/0009-monitoring-traces.md)
 - [ADR 0010 - Monitoring Solution: Logs (Semi-Structured Stdout)](docs/adr/0010-monitoring-logs.md)
-- [ADR 0011 - Monitoring Solution: ML Performance (MLflow + Prometheus)](docs/adr/0011-monitoring-performance-ml.md)
+- [ADR 0011 - Monitoring Solution: ML Performance (MLflow + Prometheus)](docs/adr/0011-monitoring-ml-performance.md)
