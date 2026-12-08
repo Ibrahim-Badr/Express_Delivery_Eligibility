@@ -136,18 +136,19 @@ Express_Delivery_Eligibility/
 │   │       └── postgres_prediction_store.py# PostgreSQL / SQLAlchemy prediction store
 │   └── api/                                # HTTP Presentation layer (FastAPI)
 │       ├── __init__.py
-│       ├── dashboard_ui.py                 # Accessible Logistics Operator real-time dashboard HTML/CSS/JS
 │       ├── error_handlers.py               # Exception to HTTP status code mappings (404, 422, 503)
+│       ├── static/
+│       │   └── dashboard.html              # Unified 4-tab MLOps Control Center (offline HTML/CSS/JS)
 │       ├── schemas/                        # Pydantic request/response schemas (OpenAPI contract)
 │       │   └── __init__.py
 │       └── routers/                        # Versioned non-blocking route handlers
 │           ├── health.py                   # GET /health & GET /health/ready
-│           ├── metrics.py                  # GET /metrics (Prometheus text exposition format)
+│           ├── metrics.py                  # GET /metrics (Prometheus) & GET /v1/monitoring/summary
 │           ├── model.py                    # GET /v1/model
 │           ├── orders.py                   # POST /v1/orders & GET /v1/orders/{order_id}
 │           ├── predictions.py              # POST /v1/predictions, /batch, GET /v1/predictions/{order_id}
 │           └── streaming.py                # GET /dashboard, SSE /v1/stream/deliveries, /recent, /simulate
-├── tests/                                  # Automated Pytest suite (36 tests)
+├── tests/                                  # Automated Pytest suite (37 tests)
 │   ├── conftest.py                         # Shared fixtures, FakePipeline & FakeModelRepository
 │   ├── etl/
 │   │   └── test_cleaning.py                # Validation, mixed-unit scaling, deterministic labeling & feature contract
@@ -212,6 +213,7 @@ Once the server is running (`python -m src.cli serve`), interactive documentatio
 | `GET` | `/health` | Liveness probe (process is alive) | `200` |
 | `GET` | `/health/ready` | Readiness probe (checks if ML model is loaded) | `200`, `503` |
 | `GET` | `/metrics` | Prometheus metrics scrape endpoint (HTTP RED + ML performance metrics) | `200` |
+| `GET` | `/v1/monitoring/summary` | JSON telemetry snapshot (HTTP, ML drift histogram, model card, retraining) | `200` |
 | `POST` | `/predict` | Predict single order eligibility (lite alias) | `200`, `422`, `503` |
 | `POST` | `/v1/predictions` | Predict single order eligibility and persist result | `200`, `422`, `503` |
 | `POST` | `/v1/predictions/batch` | Predict batch of orders (up to 1000) | `200`, `422`, `503` |
@@ -219,7 +221,7 @@ Once the server is running (`python -m src.cli serve`), interactive documentatio
 | `POST` | `/v1/orders` | Submit an order for asynchronous processing | `202`, `422` |
 | `GET` | `/v1/orders/{order_id}` | Retrieve stored order features | `200`, `404` |
 | `GET` | `/v1/model` | Retrieve active model card metadata and metrics | `200`, `503` |
-| `GET` | `/dashboard` | Interactive Logistics Operator real-time delivery preparation GUI | `200` |
+| `GET` | `/dashboard` | Unified 4-tab MLOps Control Center (Logistics Stream, Predict Tester, Monitoring, Model Card) | `200` |
 | `GET` | `/v1/stream/deliveries` | Server-Sent Events (SSE) stream consuming live orders via RabbitMQ (`pika`) | `200`, `503` |
 | `GET` | `/v1/stream/deliveries/recent` | Fetch recent scored live deliveries and daily KPI summary | `200`, `503` |
 | `POST` | `/v1/stream/simulate` | Publish a live order event into RabbitMQ and score it immediately | `200`, `503` |
@@ -277,7 +279,7 @@ Services orchestrated:
 ## 6. Complete Local Testing Guide (All Layers)
 
 ### Layer 1: Automated Unit & Contract Tests (Pytest)
-Run all 36 automated unit, contract, and integration tests:
+Run all 37 automated unit, contract, and integration tests:
 ```bash
 python -m pytest -v
 ```

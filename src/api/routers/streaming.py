@@ -8,12 +8,12 @@ import time
 import uuid
 from collections import deque
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse, StreamingResponse
 
-from src.api.dashboard_ui import DASHBOARD_HTML
 from src.api.schemas import OrderFeatures, Prediction
 from src.core.config import settings
 from src.core.dependencies import (
@@ -81,6 +81,7 @@ def _score_and_record_order(
         decision=pred_res["decision"],
         probability=float(pred_res["probability"]),
         latency_seconds=latency_seconds,
+        order_id=order_id,
     )
     logger.info(
         "event=prediction_computed order_id=%s decision=%s probability=%.4f latency_ms=%.2f",
@@ -229,7 +230,10 @@ async def stream_deliveries(
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
+_DASHBOARD_PATH = Path(__file__).resolve().parent.parent / "static" / "dashboard.html"
+
+
 @router.get("/dashboard", response_class=HTMLResponse)
-async def get_logistics_dashboard():
-    """Serve the interactive Logistics Operator Dashboard."""
-    return HTMLResponse(content=DASHBOARD_HTML)
+def get_logistics_dashboard():
+    """Serve the unified 4-tab MLOps Control Center and Logistics Operator Dashboard."""
+    return HTMLResponse(content=_DASHBOARD_PATH.read_text(encoding="utf-8"))
