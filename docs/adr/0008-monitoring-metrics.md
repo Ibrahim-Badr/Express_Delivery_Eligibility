@@ -24,7 +24,8 @@ We adopt **Prometheus** as the metrics standard, implemented directly in the Fas
    * `ml_prediction_latency_seconds` — model inference latency histogram.
    * `ml_prediction_probability` — predicted probability distribution histogram.
    * `ml_model_available`, `ml_model_roc_auc`, `ml_model_f1_score` — gauges synced from the active `ModelRepository`.
-4. **Deployment Topology**: Only the `api` container exposes `GET /metrics` in `docker-compose.prod.yml` to keep the production stack lean; an external Prometheus server (or Azure Managed Prometheus + Grafana) scrapes `http://api:8000/metrics` on a 15-second interval.
+4. **Built-in Dashboard Summary (`GET /v1/monitoring/summary`)**: Aggregates live snapshots from the exact same in-process Prometheus collectors to power Tabs 3 and 4 of the unified 4-tab `/dashboard` Control Center with zero external Grafana overhead.
+5. **Deployment Topology**: Only the `api` container exposes `GET /metrics` in `docker-compose.prod.yml` to keep the production stack lean; an external Prometheus server (or Azure Managed Prometheus + Grafana) scrapes `http://api:8000/metrics` on a 15-second interval.
 
 ## Consequences
 * **Positive**:

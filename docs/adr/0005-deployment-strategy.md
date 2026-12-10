@@ -16,7 +16,7 @@ We implement a **GitFlow + IaC + GitHub Actions CI/CD + Dual Docker Compose** st
 4. **Infrastructure & Runtime Environments**:
    * **Infrastructure as Code (Terraform)** provisions Azure resources deterministically (`terraform apply` / `terraform destroy`).
    * **Test Stack (`docker-compose.test.yml`)**: Runs `db` (port `5433`), bounded `erp-simulator`, `trainer`, and containerized `test-runner` (mounting `./erp`, `./tests`, and `./pyproject.toml` read-only).
-   * **Production Stack (`docker-compose.prod.yml`)**: Runs `db` (internal network only), `rabbitmq` (`127.0.0.1:15672` management UI), continuous `erp-simulator` (publishing to PostgreSQL and RabbitMQ via `pika`), initial `trainer`, `api` (FastAPI + SSE `/dashboard`), and `airflow` (`127.0.0.1:8080`, running `express_delivery_retraining` with dynamic hybrid trigger and Champion vs. Challenger validation).
+   * **Production Stack (`docker-compose.prod.yml`)**: Runs `db` (internal network only), `rabbitmq` (`127.0.0.1:15672` management UI), continuous `erp-simulator` (publishing to PostgreSQL and RabbitMQ via `pika`), initial `trainer`, `api` (FastAPI + 4-tab `/dashboard` Control Center + Prometheus `/metrics` + `/v1/monitoring/summary`), and `airflow` (`127.0.0.1:8080`, running `express_delivery_retraining` with dynamic hybrid trigger and Champion vs. Challenger floors `ROC-AUC >= 0.75`, `F1 >= 0.70`).
 
 ## Consequences
 * **Positive**:

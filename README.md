@@ -69,11 +69,13 @@ Express_Delivery_Eligibility/
 │   ├── .gitkeep
 │   ├── local.db                            # Local application state (orders & prediction records)
 │   └── mlflow.db                           # Local MLflow experiment tracking & metrics database
-├── docs/                                   # Collaboration, security & architectural documentation
+├── docs/                                   # Collaboration, security, presentation & architectural documentation
 │   ├── CONTRIBUTING.md                     # GitFlow workflow, coding standards & PR guidelines
-│   ├── SECURITY.md                         # Security policy, vulnerability reporting & hardening practices
+│   ├── SECURITY.md                         # Security policy, vulnerability reporting, hardening & RGPD
 │   ├── CODE_OF_CONDUCT.md                  # Contributor Covenant Code of Conduct
-│   └── adr/                                # Architecture Decision Records (ADRs)
+│   ├── presentation.html                   # Offline interactive French End-to-End presentation deck (9 slides)
+│   ├── assets/                             # Custom white-background illustrations for presentation.html
+│   └── adr/                                # Architecture Decision Records (13 ADRs)
 │       ├── 0001-order-storage.md
 │       ├── 0002-model-artifact-storage.md
 │       ├── 0003-deployment-platform.md
@@ -84,7 +86,9 @@ Express_Delivery_Eligibility/
 │       ├── 0008-monitoring-metrics.md
 │       ├── 0009-monitoring-traces.md
 │       ├── 0010-monitoring-logs.md
-│       └── 0011-monitoring-ml-performance.md
+│       ├── 0011-monitoring-ml-performance.md
+│       ├── 0012-cost-estimation.md
+│       └── 0013-personal-data-rgpd-architecture.md
 ├── notebooks/
 │   └── project_test_v1_final_final2.ipynb  # Original experimental notebook
 ├── src/
@@ -388,7 +392,23 @@ Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/stream/simulate -Method POST
 # Fetch recent scored live deliveries and daily preparation KPIs
 Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/stream/deliveries/recent -Method GET
 ```
-Open [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard) in a browser to monitor incoming Express vs. Standard deliveries live via SSE.
+Open [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard) in a browser to access all 4 tabs (Live Logistics Stream, Predict Tester, Monitoring & ML Drift, Model Card & Retraining).
+
+#### F. Observability, Traces & Prometheus Metrics (`/metrics` & `/v1/monitoring/summary`)
+```powershell
+# Trace propagation check (echoes X-Trace-Id header and logs correlated trace_id)
+$resp = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8000/v1/predictions `
+  -Method POST -ContentType "application/json" `
+  -Headers @{ "X-Trace-Id" = "demo-trace-001" } -InFile order.json
+$resp.Headers["X-Trace-Id"]
+
+# Scrape raw Prometheus metrics (HTTP RED + ML performance & drift histogram)
+((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/metrics).Content -split "`n") |
+  Select-String -Pattern "^(http_requests_total|ml_predictions_total|ml_model_)"
+
+# Fetch JSON monitoring summary used by the 4-tab Control Center
+Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/monitoring/summary -Method GET
+```
 
 ### Layer 6: MLflow Experiment Tracking Dashboard
 To visualize model runs, ROC-AUC metrics, and hyperparameter comparisons in the browser:
@@ -435,3 +455,16 @@ flowchart LR
 - [ADR 0009 - Monitoring Solution: Traces (OpenTelemetry)](docs/adr/0009-monitoring-traces.md)
 - [ADR 0010 - Monitoring Solution: Logs (Semi-Structured Stdout)](docs/adr/0010-monitoring-logs.md)
 - [ADR 0011 - Monitoring Solution: ML Performance (MLflow + Prometheus)](docs/adr/0011-monitoring-ml-performance.md)
+- [ADR 0012 - Cloud Cost Estimation and FinOps Strategy](docs/adr/0012-cost-estimation.md)
+- [ADR 0013 - Personal Data Identification & RGPD Architecture](docs/adr/0013-personal-data-rgpd-architecture.md)
+
+---
+
+## 9. Presentation Deck, Cloud FinOps & RGPD Highlights
+
+- **Interactive End-to-End Presentation**: Open [`docs/presentation.html`](docs/presentation.html) directly in any browser (works 100% offline with keyboard navigation `←` / `→`, fullscreen `F`, and PDF export).
+- **Cloud Cost & FinOps ([ADR 0012](docs/adr/0012-cost-estimation.md))**:
+  - **Azure Free Tier Default (\$0/mo)**: `Standard_B2ats_v2` (2 vCPU AMD, 750h/mo free) + `P6` 64 GiB disk + Azure PostgreSQL `B1ms` (750h/mo free) + `ghcr.io` + built-in 4-tab `/dashboard`.
+  - **Full Airflow Demo (~\$5.85 / 5 days)**: `Standard_B2s` (4 GiB RAM) covered easily by the **\$91** Azure for Students credit with `terraform destroy`, VM auto-shutdown, and \$15 / \$40 / \$70 budget alerts.
+- **RGPD Privacy by Design ([ADR 0013](docs/adr/0013-personal-data-rgpd-architecture.md) & [`docs/SECURITY.md`](docs/SECURITY.md))**:
+  - **Zero Direct PII** stored (rejected with `HTTP 422` by Pydantic `extra="forbid"`), `order_id` isolated as pseudonymized indirect PII (Art. 4(5)), EU residency (`francecentral`), and human-in-the-loop oversight in `/dashboard`.
