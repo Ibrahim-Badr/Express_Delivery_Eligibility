@@ -51,13 +51,14 @@ class TrainTestSplitter:
         y = list(labels)
         stratify = y if len(set(y)) > 1 else None
 
-        return train_test_split(
+        X_train, X_test, y_train, y_test = train_test_split(
             X,
             y,
             test_size=self.test_size,
             random_state=self.random_state,
             stratify=stratify,
         )
+        return X_train, X_test, [int(v) for v in y_train], [int(v) for v in y_test]
 
 
 class MLTrainer:

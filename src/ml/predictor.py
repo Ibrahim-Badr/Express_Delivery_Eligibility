@@ -35,7 +35,7 @@ class MLPredict:
 
         return PredictionEntity(
             order_id=order_id,
-            express_eligible=bool(eligible),
+            express_eligible=eligible,
             decision=decision,
             probability=round(probability, 4),
             model_version=self.model_version,

@@ -180,7 +180,7 @@ def test_trace_id_propagation_and_logging_filter():
     try:
         record = logging.LogRecord("test", logging.INFO, __file__, 1, "hello", (), None)
         assert TraceIdFilter().filter(record) is True
-        assert record.trace_id == "unit-trace-42"
+        assert getattr(record, "trace_id", None) == "unit-trace-42"
     finally:
         trace_id_var.reset(token)
 

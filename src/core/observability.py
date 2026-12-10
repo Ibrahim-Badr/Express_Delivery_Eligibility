@@ -171,6 +171,38 @@ def _collect_http_summary() -> dict[str, Any]:
     }
 
 
+def _collect_avg_latency_ms() -> float:
+    lat_sum = 0.0
+    lat_count = 0.0
+    for metric in ML_PREDICTION_LATENCY_SECONDS.collect():
+        for sample in metric.samples:
+            if sample.name.endswith("_sum"):
+                lat_sum = float(sample.value)
+            elif sample.name.endswith("_count"):
+                lat_count = float(sample.value)
+    return round((lat_sum / lat_count) * 1000, 2) if lat_count > 0 else 0.0
+
+
+def _collect_probability_buckets() -> list[dict[str, Any]]:
+    cumulative: dict[str, int] = {}
+    for metric in ML_PREDICTION_PROBABILITY.collect():
+        for sample in metric.samples:
+            if sample.name.endswith("_bucket"):
+                le_val = sample.labels.get("le")
+                if le_val is not None:
+                    cumulative[le_val] = int(sample.value)
+
+    probability_buckets: list[dict[str, Any]] = []
+    prev_cum = 0
+    for upper in _PROBABILITY_BUCKETS:
+        curr_cum = cumulative.get(str(upper), prev_cum)
+        probability_buckets.append(
+            {"label": f"≤{upper:.1f}", "count": max(0, curr_cum - prev_cum)}
+        )
+        prev_cum = curr_cum
+    return probability_buckets
+
+
 def _collect_ml_summary() -> dict[str, Any]:
     oui_count = 0
     non_count = 0
@@ -184,34 +216,6 @@ def _collect_ml_summary() -> dict[str, Any]:
             elif decision == "non":
                 non_count = int(sample.value)
 
-    lat_sum = 0.0
-    lat_count = 0.0
-    for metric in ML_PREDICTION_LATENCY_SECONDS.collect():
-        for sample in metric.samples:
-            if sample.name.endswith("_sum"):
-                lat_sum = float(sample.value)
-            elif sample.name.endswith("_count"):
-                lat_count = float(sample.value)
-    avg_latency_ms = round((lat_sum / lat_count) * 1000, 2) if lat_count > 0 else 0.0
-
-    cumulative: dict[str, int] = {}
-    for metric in ML_PREDICTION_PROBABILITY.collect():
-        for sample in metric.samples:
-            if sample.name.endswith("_bucket"):
-                le_val = sample.labels.get("le")
-                if le_val is not None:
-                    cumulative[le_val] = int(sample.value)
-
-    probability_buckets: list[dict[str, Any]] = []
-    prev_cum = 0
-    for upper in _PROBABILITY_BUCKETS:
-        key = str(upper)
-        curr_cum = cumulative.get(key, prev_cum)
-        probability_buckets.append(
-            {"label": f"≤{upper:.1f}", "count": max(0, curr_cum - prev_cum)}
-        )
-        prev_cum = curr_cum
-
     total_predictions = oui_count + non_count
     oui_rate_pct = round((oui_count / total_predictions) * 100, 1) if total_predictions else 0.0
     return {
@@ -219,14 +223,14 @@ def _collect_ml_summary() -> dict[str, Any]:
         "oui_count": oui_count,
         "non_count": non_count,
         "oui_rate_pct": oui_rate_pct,
-        "avg_latency_ms": avg_latency_ms,
-        "probability_buckets": probability_buckets,
+        "avg_latency_ms": _collect_avg_latency_ms(),
+        "probability_buckets": _collect_probability_buckets(),
     }
 
 
 def _collect_retraining_summary(order_repo: OrderRepository) -> dict[str, Any]:
     try:
-        total_orders = int(order_repo.count())
+        total_orders = order_repo.count()
     except Exception:
         total_orders = 0
 

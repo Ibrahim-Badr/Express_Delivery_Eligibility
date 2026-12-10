@@ -29,9 +29,10 @@ def test_train_test_splitter_validates_lengths(sample_order_entity: OrderEntity)
 
 def test_ml_trainer_fits_and_computes_metrics():
     df = generate_orders_dataset(n_rows=120, random_state=42)
+    records = df.to_dict(orient="records")
     orders = [
         OrderEntity(
-            order_id=row["order_id"],
+            order_id=str(row["order_id"]),
             hour=int(row["hour"]),
             day_of_week=int(row["day_of_week"]),
             weekend=int(row["weekend"]),
@@ -45,9 +46,9 @@ def test_ml_trainer_fits_and_computes_metrics():
             delivery_zone=str(row["delivery_zone"]),
             customer_type=str(row["customer_type"]),
         )
-        for row in df.to_dict(orient="records")
+        for row in records
     ]
-    labels = [int(x) for x in df["express_eligible"].tolist()]
+    labels = [int(row["express_eligible"]) for row in records]
 
     trainer = MLTrainer(model_pipeline=MLPipeline(random_seed=42).get_model_pipeline())
     _, metrics, y_pred, y_proba = trainer.train(orders, labels)
