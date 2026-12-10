@@ -211,3 +211,19 @@ def test_monitoring_summary_endpoint_returns_http_ml_and_retraining_stats(
     assert body["retraining"]["min_f1_score"] == 0.70
     assert any(ev["trace_id"] == "summary-trace-01" for ev in body["recent_events"])
     app.dependency_overrides.clear()
+
+
+def test_global_exception_handler_logs_traceback_and_returns_500(caplog):
+    def _broken_repo():
+        raise RuntimeError("boom-db-failure")
+
+    app.dependency_overrides[get_model_repository] = _broken_repo
+    client = TestClient(app, raise_server_exceptions=False)
+    try:
+        with caplog.at_level(logging.ERROR, logger="src.api.error_handlers"):
+            res = client.get("/v1/model", headers={"X-Trace-Id": "err-trace-500"})
+        assert res.status_code == 500
+        assert res.json()["error"] == "internal_error"
+        assert any("event=unhandled_exception" in rec.message for rec in caplog.records)
+    finally:
+        app.dependency_overrides.clear()
