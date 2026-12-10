@@ -40,6 +40,9 @@ def test_health_and_readiness_ok():
     ready = client.get("/health/ready")
     assert ready.status_code == 200
     assert ready.json()["status"] == "ready"
+
+    fav = client.get("/favicon.ico")
+    assert fav.status_code == 204
     app.dependency_overrides.clear()
 
 

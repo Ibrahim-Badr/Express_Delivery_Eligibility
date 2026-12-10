@@ -1,6 +1,6 @@
 import time
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 
@@ -57,7 +57,7 @@ async def observability_middleware(request: Request, call_next):
         duration_seconds = time.perf_counter() - start
         route = request.scope.get("route")
         route_path = getattr(route, "path", request.url.path)
-        if route_path not in ("/metrics", "/v1/monitoring/summary"):
+        if route_path not in ("/metrics", "/v1/monitoring/summary", "/favicon.ico"):
             HTTP_REQUESTS_TOTAL.labels(
                 method=request.method,
                 path=route_path,
@@ -106,6 +106,12 @@ app.include_router(streaming.router)
 async def root_redirect():
     """Redirect root URL to interactive Swagger UI documentation."""
     return RedirectResponse(url="/docs")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Return 204 No Content so browser favicon probes never pollute 404 error metrics."""
+    return Response(status_code=204)
 
 
 @app.post("/predict", response_model=Prediction, tags=["predictions"])
