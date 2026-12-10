@@ -55,6 +55,7 @@ RUN apt-get update \
     && rm -rf /usr/local/lib/python3.11/site-packages/setuptools* \
               /usr/local/lib/python3.11/site-packages/pip* \
               /usr/local/lib/python3.11/site-packages/wheel* \
+              /usr/local/lib/python3.11/ensurepip \
     && groupadd --gid 10001 appgroup \
     && useradd --uid 10001 --gid appgroup --shell /usr/sbin/nologin --no-create-home appuser \
     && mkdir -p /app/artifacts /app/data /app/local_databases \

@@ -69,22 +69,26 @@ Express_Delivery_Eligibility/
 │   ├── .gitkeep
 │   ├── local.db                            # Local application state (orders & prediction records)
 │   └── mlflow.db                           # Local MLflow experiment tracking & metrics database
-├── docs/                                   # Collaboration, security & architectural documentation
+├── docs/                                   # Collaboration, security, presentation & architectural documentation
 │   ├── CONTRIBUTING.md                     # GitFlow workflow, coding standards & PR guidelines
-│   ├── SECURITY.md                         # Security policy, vulnerability reporting & hardening practices
+│   ├── SECURITY.md                         # Security policy, vulnerability reporting, hardening & RGPD
 │   ├── CODE_OF_CONDUCT.md                  # Contributor Covenant Code of Conduct
-│   └── adr/                                # Architecture Decision Records (ADRs)
-│       ├── 0001-stockage-des-commandes.md
-│       ├── 0002-stockage-des-artefacts-de-modele.md
-│       ├── 0003-plateforme-de-deploiement.md
-│       ├── 0004-cloud-on-premise-ou-local.md
-│       ├── 0005-strategie-de-deploiement.md
-│       ├── 0006-choix-base-de-donnees-source-commandes.md
-│       ├── 0007-securisation-entrees-sorties-acces-donnees.md
-│       ├── 0008-monitoring-metriques.md
+│   ├── presentation.html                   # Offline interactive French End-to-End presentation deck (9 slides)
+│   ├── assets/                             # Custom white-background illustrations for presentation.html
+│   └── adr/                                # Architecture Decision Records (13 ADRs)
+│       ├── 0001-order-storage.md
+│       ├── 0002-model-artifact-storage.md
+│       ├── 0003-deployment-platform.md
+│       ├── 0004-cloud-on-premise-or-local.md
+│       ├── 0005-deployment-strategy.md
+│       ├── 0006-database-choice.md
+│       ├── 0007-securing-inputs-outputs-data-access.md
+│       ├── 0008-monitoring-metrics.md
 │       ├── 0009-monitoring-traces.md
 │       ├── 0010-monitoring-logs.md
-│       └── 0011-monitoring-performance-ml.md
+│       ├── 0011-monitoring-ml-performance.md
+│       ├── 0012-cost-estimation.md
+│       └── 0013-personal-data-rgpd-architecture.md
 ├── notebooks/
 │   └── project_test_v1_final_final2.ipynb  # Original experimental notebook
 ├── src/
@@ -136,18 +140,19 @@ Express_Delivery_Eligibility/
 │   │       └── postgres_prediction_store.py# PostgreSQL / SQLAlchemy prediction store
 │   └── api/                                # HTTP Presentation layer (FastAPI)
 │       ├── __init__.py
-│       ├── dashboard_ui.py                 # Accessible Logistics Operator real-time dashboard HTML/CSS/JS
 │       ├── error_handlers.py               # Exception to HTTP status code mappings (404, 422, 503)
+│       ├── static/
+│       │   └── dashboard.html              # Unified 4-tab MLOps Control Center (offline HTML/CSS/JS)
 │       ├── schemas/                        # Pydantic request/response schemas (OpenAPI contract)
 │       │   └── __init__.py
 │       └── routers/                        # Versioned non-blocking route handlers
 │           ├── health.py                   # GET /health & GET /health/ready
-│           ├── metrics.py                  # GET /metrics (Prometheus text exposition format)
+│           ├── metrics.py                  # GET /metrics (Prometheus) & GET /v1/monitoring/summary
 │           ├── model.py                    # GET /v1/model
 │           ├── orders.py                   # POST /v1/orders & GET /v1/orders/{order_id}
 │           ├── predictions.py              # POST /v1/predictions, /batch, GET /v1/predictions/{order_id}
 │           └── streaming.py                # GET /dashboard, SSE /v1/stream/deliveries, /recent, /simulate
-├── tests/                                  # Automated Pytest suite (35 tests)
+├── tests/                                  # Automated Pytest suite (37 tests)
 │   ├── conftest.py                         # Shared fixtures, FakePipeline & FakeModelRepository
 │   ├── etl/
 │   │   └── test_cleaning.py                # Validation, mixed-unit scaling, deterministic labeling & feature contract
@@ -212,6 +217,7 @@ Once the server is running (`python -m src.cli serve`), interactive documentatio
 | `GET` | `/health` | Liveness probe (process is alive) | `200` |
 | `GET` | `/health/ready` | Readiness probe (checks if ML model is loaded) | `200`, `503` |
 | `GET` | `/metrics` | Prometheus metrics scrape endpoint (HTTP RED + ML performance metrics) | `200` |
+| `GET` | `/v1/monitoring/summary` | JSON telemetry snapshot (HTTP, ML drift histogram, model card, retraining) | `200` |
 | `POST` | `/predict` | Predict single order eligibility (lite alias) | `200`, `422`, `503` |
 | `POST` | `/v1/predictions` | Predict single order eligibility and persist result | `200`, `422`, `503` |
 | `POST` | `/v1/predictions/batch` | Predict batch of orders (up to 1000) | `200`, `422`, `503` |
@@ -219,7 +225,7 @@ Once the server is running (`python -m src.cli serve`), interactive documentatio
 | `POST` | `/v1/orders` | Submit an order for asynchronous processing | `202`, `422` |
 | `GET` | `/v1/orders/{order_id}` | Retrieve stored order features | `200`, `404` |
 | `GET` | `/v1/model` | Retrieve active model card metadata and metrics | `200`, `503` |
-| `GET` | `/dashboard` | Interactive Logistics Operator real-time delivery preparation GUI | `200` |
+| `GET` | `/dashboard` | Unified 4-tab MLOps Control Center (Logistics Stream, Predict Tester, Monitoring, Model Card) | `200` |
 | `GET` | `/v1/stream/deliveries` | Server-Sent Events (SSE) stream consuming live orders via RabbitMQ (`pika`) | `200`, `503` |
 | `GET` | `/v1/stream/deliveries/recent` | Fetch recent scored live deliveries and daily KPI summary | `200`, `503` |
 | `POST` | `/v1/stream/simulate` | Publish a live order event into RabbitMQ and score it immediately | `200`, `503` |
@@ -277,7 +283,7 @@ Services orchestrated:
 ## 6. Complete Local Testing Guide (All Layers)
 
 ### Layer 1: Automated Unit & Contract Tests (Pytest)
-Run all 35 automated unit, contract, and integration tests:
+Run all 37 automated unit, contract, and integration tests:
 ```bash
 python -m pytest -v
 ```
@@ -386,7 +392,23 @@ Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/stream/simulate -Method POST
 # Fetch recent scored live deliveries and daily preparation KPIs
 Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/stream/deliveries/recent -Method GET
 ```
-Open [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard) in a browser to monitor incoming Express vs. Standard deliveries live via SSE.
+Open [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard) in a browser to access all 4 tabs (Live Logistics Stream, Predict Tester, Monitoring & ML Drift, Model Card & Retraining).
+
+#### F. Observability, Traces & Prometheus Metrics (`/metrics` & `/v1/monitoring/summary`)
+```powershell
+# Trace propagation check (echoes X-Trace-Id header and logs correlated trace_id)
+$resp = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8000/v1/predictions `
+  -Method POST -ContentType "application/json" `
+  -Headers @{ "X-Trace-Id" = "demo-trace-001" } -InFile order.json
+$resp.Headers["X-Trace-Id"]
+
+# Scrape raw Prometheus metrics (HTTP RED + ML performance & drift histogram)
+((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/metrics).Content -split "`n") |
+  Select-String -Pattern "^(http_requests_total|ml_predictions_total|ml_model_)"
+
+# Fetch JSON monitoring summary used by the 4-tab Control Center
+Invoke-RestMethod -Uri http://127.0.0.1:8000/v1/monitoring/summary -Method GET
+```
 
 ### Layer 6: MLflow Experiment Tracking Dashboard
 To visualize model runs, ROC-AUC metrics, and hyperparameter comparisons in the browser:
@@ -422,14 +444,27 @@ flowchart LR
 
 ## 8. Architecture Decision Records (ADRs)
 
-- [ADR 0001 - Order Storage (OrderRepository & Adapters)](docs/adr/0001-stockage-des-commandes.md)
-- [ADR 0002 - Model Artifact Storage (FileModelRepository & MLflow)](docs/adr/0002-stockage-des-artefacts-de-modele.md)
-- [ADR 0003 - Deployment Platform Choice (Docker & Azure IaaS/PaaS)](docs/adr/0003-plateforme-de-deploiement.md)
-- [ADR 0004 - Cloud, On-Premise, or Local Environment?](docs/adr/0004-cloud-on-premise-ou-local.md)
-- [ADR 0005 - Deployment Strategy & Environments (GitFlow, IaC & CI/CD)](docs/adr/0005-strategie-de-deploiement.md)
-- [ADR 0006 - Database Choice (PostgreSQL vs. MongoDB vs. Other)](docs/adr/0006-choix-base-de-donnees-source-commandes.md)
-- [ADR 0007 - Securing Inputs, Outputs, and Data Access](docs/adr/0007-securisation-entrees-sorties-acces-donnees.md)
-- [ADR 0008 - Monitoring Solution: Metrics (Prometheus)](docs/adr/0008-monitoring-metriques.md)
+- [ADR 0001 - Order Storage (OrderRepository & Adapters)](docs/adr/0001-order-storage.md)
+- [ADR 0002 - Model Artifact Storage (FileModelRepository & MLflow)](docs/adr/0002-model-artifact-storage.md)
+- [ADR 0003 - Deployment Platform Choice (Docker & Azure IaaS/PaaS)](docs/adr/0003-deployment-platform.md)
+- [ADR 0004 - Cloud, On-Premise, or Local Environment?](docs/adr/0004-cloud-on-premise-or-local.md)
+- [ADR 0005 - Deployment Strategy & Environments (GitFlow, IaC & CI/CD)](docs/adr/0005-deployment-strategy.md)
+- [ADR 0006 - Database Choice (PostgreSQL vs. MongoDB vs. Other)](docs/adr/0006-database-choice.md)
+- [ADR 0007 - Securing Inputs, Outputs, and Data Access](docs/adr/0007-securing-inputs-outputs-data-access.md)
+- [ADR 0008 - Monitoring Solution: Metrics (Prometheus)](docs/adr/0008-monitoring-metrics.md)
 - [ADR 0009 - Monitoring Solution: Traces (OpenTelemetry)](docs/adr/0009-monitoring-traces.md)
 - [ADR 0010 - Monitoring Solution: Logs (Semi-Structured Stdout)](docs/adr/0010-monitoring-logs.md)
-- [ADR 0011 - Monitoring Solution: ML Performance (MLflow + Prometheus)](docs/adr/0011-monitoring-performance-ml.md)
+- [ADR 0011 - Monitoring Solution: ML Performance (MLflow + Prometheus)](docs/adr/0011-monitoring-ml-performance.md)
+- [ADR 0012 - Cloud Cost Estimation and FinOps Strategy](docs/adr/0012-cost-estimation.md)
+- [ADR 0013 - Personal Data Identification & RGPD Architecture](docs/adr/0013-personal-data-rgpd-architecture.md)
+
+---
+
+## 9. Presentation Deck, Cloud FinOps & RGPD Highlights
+
+- **Interactive End-to-End Presentation**: Open [`docs/presentation.html`](docs/presentation.html) directly in any browser (works 100% offline with keyboard navigation `←` / `→`, fullscreen `F`, and PDF export).
+- **Cloud Cost & FinOps ([ADR 0012](docs/adr/0012-cost-estimation.md))**:
+  - **Azure Free Tier Default (\$0/mo)**: `Standard_B2ats_v2` (2 vCPU AMD, 750h/mo free) + `P6` 64 GiB disk + Azure PostgreSQL `B1ms` (750h/mo free) + `ghcr.io` + built-in 4-tab `/dashboard`.
+  - **Full Airflow Demo (~\$5.85 / 5 days)**: `Standard_B2s` (4 GiB RAM) covered easily by the **\$91** Azure for Students credit with `terraform destroy`, VM auto-shutdown, and \$15 / \$40 / \$70 budget alerts.
+- **RGPD Privacy by Design ([ADR 0013](docs/adr/0013-personal-data-rgpd-architecture.md) & [`docs/SECURITY.md`](docs/SECURITY.md))**:
+  - **Zero Direct PII** stored (rejected with `HTTP 422` by Pydantic `extra="forbid"`), `order_id` isolated as pseudonymized indirect PII (Art. 4(5)), EU residency (`francecentral`), and human-in-the-loop oversight in `/dashboard`.

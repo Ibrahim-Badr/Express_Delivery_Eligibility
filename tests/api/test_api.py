@@ -40,6 +40,9 @@ def test_health_and_readiness_ok():
     ready = client.get("/health/ready")
     assert ready.status_code == 200
     assert ready.json()["status"] == "ready"
+
+    fav = client.get("/favicon.ico")
+    assert fav.status_code == 204
     app.dependency_overrides.clear()
 
 
@@ -117,6 +120,9 @@ def test_streaming_dashboard_and_broker_endpoints(sample_order_dict: Dict[str, A
     dash = client.get("/dashboard")
     assert dash.status_code == 200
     assert "Logistics Operator Dashboard" in dash.text
+    assert "Predict Tester" in dash.text
+    assert "Monitoring &amp; ML Drift" in dash.text
+    assert "Model Card &amp; Retraining" in dash.text
 
     sim = client.post("/v1/stream/simulate", json=sample_order_dict)
     assert sim.status_code == 200
@@ -177,8 +183,50 @@ def test_trace_id_propagation_and_logging_filter():
     try:
         record = logging.LogRecord("test", logging.INFO, __file__, 1, "hello", (), None)
         assert TraceIdFilter().filter(record) is True
-        assert record.trace_id == "unit-trace-42"
+        assert getattr(record, "trace_id", None) == "unit-trace-42"
     finally:
         trace_id_var.reset(token)
 
     app.dependency_overrides.clear()
+
+
+def test_monitoring_summary_endpoint_returns_http_ml_and_retraining_stats(
+    sample_order_dict: Dict[str, Any],
+):
+    client = _create_client(model_available=True)
+
+    pred_res = client.post(
+        "/v1/predictions",
+        json=sample_order_dict,
+        headers={"X-Trace-Id": "summary-trace-01"},
+    )
+    assert pred_res.status_code == 200
+
+    res = client.get("/v1/monitoring/summary")
+    assert res.status_code == 200
+    body = res.json()
+
+    assert body["http"]["total_requests"] >= 1
+    assert body["ml"]["total_predictions"] >= 1
+    assert len(body["ml"]["probability_buckets"]) == 10
+    assert body["model"]["available"] is True
+    assert body["model"]["card"]["metrics"]["roc_auc"] == 0.95
+    assert body["retraining"]["min_f1_score"] == 0.70
+    assert any(ev["trace_id"] == "summary-trace-01" for ev in body["recent_events"])
+    app.dependency_overrides.clear()
+
+
+def test_global_exception_handler_logs_traceback_and_returns_500(caplog):
+    def _broken_repo():
+        raise RuntimeError("boom-db-failure")
+
+    app.dependency_overrides[get_model_repository] = _broken_repo
+    client = TestClient(app, raise_server_exceptions=False)
+    try:
+        with caplog.at_level(logging.ERROR, logger="src.api.error_handlers"):
+            res = client.get("/v1/model", headers={"X-Trace-Id": "err-trace-500"})
+        assert res.status_code == 500
+        assert res.json()["error"] == "internal_error"
+        assert any("event=unhandled_exception" in rec.message for rec in caplog.records)
+    finally:
+        app.dependency_overrides.clear()

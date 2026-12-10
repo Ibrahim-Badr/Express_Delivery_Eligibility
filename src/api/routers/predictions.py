@@ -48,6 +48,7 @@ def _execute_and_store_prediction(
         decision=pred_res["decision"],
         probability=float(pred_res["probability"]),
         latency_seconds=latency_seconds,
+        order_id=order_id,
     )
     logger.info(
         "event=prediction_computed order_id=%s decision=%s probability=%.4f latency_ms=%.2f",

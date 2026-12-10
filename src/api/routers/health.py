@@ -9,8 +9,12 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/health", response_model=HealthStatus)
-async def get_health():
-    return HealthStatus(status="ok", service=settings.app_name, version="1.0.0")
+def get_health():
+    return HealthStatus(
+        status="ok",
+        service=settings.app_name,
+        version=settings.model_version,
+    )
 
 
 @router.get("/health/ready", response_model=ReadinessStatus)
@@ -22,11 +26,11 @@ def get_readiness(
         return ReadinessStatus(
             status="ready",
             checks={"model": "loaded"},
-            version="1.0.0",
+            version=settings.model_version,
         )
     response.status_code = 503
     return ReadinessStatus(
         status="not_ready",
         checks={"model": "unavailable"},
-        version="1.0.0",
+        version=settings.model_version,
     )

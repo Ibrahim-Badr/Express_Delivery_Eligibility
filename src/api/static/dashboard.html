@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title>Express Delivery — MLOps Control Center | Logistics Operator Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #273449;
+      --surface-deep: #131c31;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --accent: #38bdf8;
+      --accent-text: #082f49;
+      --express: #10b981;
+      --express-bg: rgba(16, 185, 129, 0.16);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.16);
+      --error: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 0.5rem 1rem;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 1rem; top: 1rem; z-index: 50; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 1.25rem; }
+
+    /* Global Header & Tabs */
+    .global-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.15rem;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.85rem;
+    }
+    .brand-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 0.98rem; }
+    .subtitle { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.82rem; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: var(--surface-deep);
+      border: 1px solid var(--border);
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--express); }
+    .status-dot.warn { background: var(--warn); }
+    .ext-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .ext-label { color: var(--muted); font-size: 0.78rem; }
+
+    button, a.btn-link {
+      min-block-size: 34px;
+      padding: 0.4rem 0.8rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+    }
+    button:hover, a.btn-link:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    button.primary:hover { opacity: 0.92; }
+    button[aria-pressed="true"] { background: var(--express); color: #022c22; border-color: var(--express); }
+    :where(a, button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .tab-bar {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      margin-top: 0.95rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid var(--border);
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .panel.hidden { display: none; }
+    .stack { display: flex; flex-direction: column; gap: 1rem; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.8rem;
+      padding: 1rem 1.15rem;
+    }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.9rem; }
+    .grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.85rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+
+    .kpi-label { color: var(--muted); font-size: 0.8rem; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; margin-top: 0.25rem; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem; }
+    .text-ok { color: var(--express); }
+    .text-warn { color: var(--warn); }
+    .text-err { color: var(--error); }
+    .text-accent { color: var(--accent); }
+
+    /* Tab 1: Logistics Stream */
+    .alert-banner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.85rem 1.1rem;
+      border-radius: 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-weight: 500;
+      font-size: 0.88rem;
+    }
+    .alert-banner.express-hit { background: var(--express-bg); border-color: var(--express); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-card { padding: 0; overflow: hidden; }
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(520px, 68vh);
+      container-type: inline-size;
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.84rem; }
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-deep);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.7rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody td {
+      padding: 0.68rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-oui { background: var(--express-bg); color: var(--express); border: 1px solid var(--express); }
+    .badge-non { background: var(--surface-deep); color: var(--muted); border: 1px solid var(--border); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+
+    /* Tab 2: Predict Form */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.75rem; margin-top: 0.85rem; }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; }
+    .field span { color: var(--muted); }
+    .field input, .field select {
+      width: 100%;
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.45rem;
+      border: 1px solid var(--border);
+      background: var(--surface-deep);
+      color: var(--text);
+      font-size: 0.84rem;
+    }
+    .field-full { grid-column: 1 / -1; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .result-box {
+      text-align: center;
+      padding: 1.25rem 1rem;
+      border-radius: 0.75rem;
+      background: var(--surface-deep);
+      border: 1px solid var(--border);
+      margin: 0.9rem 0;
+    }
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+      margin-top: 0.4rem;
+    }
+    .bar-fill { height: 100%; background: var(--express); transition: width 0.25s ease; }
+    .kv-list { display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.82rem; }
+    .kv-row { display: flex; justify-content: space-between; gap: 0.5rem; }
+
+    /* Tab 3: Histogram & Log Feed */
+    .hist-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      align-items: end;
+      gap: 0.4rem;
+      height: 145px;
+      padding-top: 1rem;
+    }
+    .hist-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 0.25rem; }
+    .hist-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); min-height: 4px; transition: height 0.25s ease; }
+    .hist-bar.high { background: var(--express); }
+    .hist-count { font-size: 0.72rem; color: var(--muted); }
+    .hist-labels {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 0.35rem;
+    }
+    .log-feed {
+      background: var(--surface-deep);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.76rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-top: 0.65rem;
+      max-height: 220px;
+    }
+
+    /* Tab 4: Model Card */
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+    .chip {
+      padding: 0.2rem 0.55rem;
+      border-radius: 0.4rem;
+      background: var(--surface-deep);
+      border: 1px solid var(--border);
+      font-size: 0.76rem;
+    }
+    .meta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin: 0.85rem 0; }
+    .meta-item { background: var(--surface-deep); border: 1px solid var(--border); border-radius: 0.55rem; padding: 0.65rem 0.75rem; }
+    .meta-item dt { color: var(--muted); font-size: 0.76rem; }
+    .meta-item dd { margin: 0.2rem 0 0; font-weight: 600; font-size: 0.86rem; }
+
+    @container (max-width: 680px) {
+      table thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { border-bottom: 1px solid var(--border); padding: 0.5rem 0.75rem; }
+      td { border: none; padding: 0.25rem 0; display: flex; justify-content: space-between; gap: 0.75rem; }
+      td::before { content: attr(data-label); color: var(--muted); font-weight: 600; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="container">
+    <header class="global-header">
+      <div class="header-top">
+        <div>
+          <div class="brand-row">
+            <h1>Express Delivery — MLOps Control Center</h1>
+            <span class="status-pill" id="global-status">
+              <span class="status-dot" id="global-status-dot"></span>
+              <span id="global-status-text">Connecting...</span>
+            </span>
+          </div>
+          <p class="subtitle">
+            Logistics Operator Dashboard · RabbitMQ (Pika) Streaming · Prometheus &amp; OpenTelemetry Observability
+          </p>
+        </div>
+
+        <div class="ext-links">
+          <span class="ext-label">External UIs:</span>
+          <a class="btn-link" href="/docs" target="_blank" rel="noopener">Swagger ↗</a>
+          <a class="btn-link" id="link-rabbitmq" href="http://127.0.0.1:15672" target="_blank" rel="noopener">RabbitMQ ↗</a>
+          <a class="btn-link" id="link-airflow" href="http://127.0.0.1:8080" target="_blank" rel="noopener">Airflow ↗</a>
+          <a class="btn-link" href="/metrics" target="_blank" rel="noopener">/metrics ↗</a>
+        </div>
+      </div>
+
+      <nav class="tab-bar" role="tablist" aria-label="MLOps Control Center tabs">
+        <button id="tab-logistics" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-logistics" onclick="switchTab('logistics')">
+          1. Live Logistics Stream
+        </button>
+        <button id="tab-predict" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-predict" onclick="switchTab('predict')">
+          2. Predict Tester
+        </button>
+        <button id="tab-monitoring" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-monitoring" onclick="switchTab('monitoring')">
+          3. Monitoring &amp; ML Drift
+        </button>
+        <button id="tab-model" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-model" onclick="switchTab('model')">
+          4. Model Card &amp; Retraining
+        </button>
+      </nav>
+    </header>
+
+    <main id="main-content">
+      <!-- TAB 1: LIVE LOGISTICS STREAM -->
+      <section id="panel-logistics" class="panel stack" role="tabpanel" aria-labelledby="tab-logistics">
+        <div id="alert-banner" class="alert-banner" role="status" aria-live="polite">
+          <span id="alert-text">Waiting for incoming orders from RabbitMQ (pika)...</span>
+          <button type="button" class="primary" onclick="simulateOrder()">+ Simulate Live Order (RabbitMQ)</button>
+        </div>
+
+        <div class="grid-4">
+          <div class="card"><div class="kpi-label">Orders Streamed</div><div id="kpi-total" class="kpi-value tabular">0</div></div>
+          <div class="card"><div class="kpi-label">Express Priority (OUI)</div><div id="kpi-oui" class="kpi-value tabular text-ok">0</div></div>
+          <div class="card"><div class="kpi-label">Standard (NON)</div><div id="kpi-non" class="kpi-value tabular">0</div></div>
+          <div class="card"><div class="kpi-label">Stock Alerts</div><div id="kpi-oos" class="kpi-value tabular text-warn">0</div></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="toolbar">
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+              <button type="button" class="filter-btn" data-filter="all" aria-pressed="true" onclick="setFilter('all')">All Deliveries</button>
+              <button type="button" class="filter-btn" data-filter="oui" aria-pressed="false" onclick="setFilter('oui')">Express Only (OUI)</button>
+              <button type="button" class="filter-btn" data-filter="non" aria-pressed="false" onclick="setFilter('non')">Standard Only (NON)</button>
+            </div>
+            <span class="kpi-label">SSE Stream: <strong id="sse-status" class="text-ok">connecting...</strong></span>
+          </div>
+
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Incoming scored orders">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Decision</th>
+                  <th>Probability</th>
+                  <th>Zone</th>
+                  <th>Weather</th>
+                  <th>Weight / Dist</th>
+                  <th>Stock</th>
+                  <th>Customer</th>
+                  <th>Prep Action</th>
+                </tr>
+              </thead>
+              <tbody id="deliveries-tbody">
+                <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:1.5rem;">Loading live deliveries...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PREDICT TESTER -->
+      <section id="panel-predict" class="panel hidden" role="tabpanel" aria-labelledby="tab-predict">
+        <div class="grid-2">
+          <div class="card">
+            <div class="header-top" style="padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
+              <div>
+                <h2>Live Inference Tester (<code class="mono">POST /v1/predictions</code>)</h2>
+                <p class="subtitle">Test single orders with custom OpenTelemetry <code class="mono">X-Trace-Id</code></p>
+              </div>
+              <div class="preset-row">
+                <button type="button" onclick="applyPreset('fast')">Ideal Express</button>
+                <button type="button" onclick="applyPreset('rural')">Heavy Rural Rain</button>
+                <button type="button" onclick="applyPreset('oos')">Out of Stock</button>
+              </div>
+            </div>
+
+            <form id="predict-form" class="form-grid" onsubmit="runPrediction(event)">
+              <label class="field"><span>Distance (km)</span><input id="f-dist" type="number" step="0.1" min="0" value="3.5" required></label>
+              <label class="field"><span>Weight (kg)</span><input id="f-weight" type="number" step="0.1" min="0" value="2.4" required></label>
+              <label class="field"><span>Order Value (EUR)</span><input id="f-val" type="number" step="0.1" min="0" value="89.9" required></label>
+              <label class="field"><span>Prep Time (min)</span><input id="f-prep" type="number" step="0.5" min="0" value="18" required></label>
+              <label class="field"><span>Carrier Capacity (0–1)</span><input id="f-cap" type="number" step="0.05" min="0" max="1" value="0.85" required></label>
+              <label class="field"><span>Hour (0–23)</span><input id="f-hour" type="number" min="0" max="23" value="14" required></label>
+              <label class="field"><span>Day of Week (0–6)</span><input id="f-dow" type="number" min="0" max="6" value="2" required></label>
+              <label class="field"><span>Stock Available</span>
+                <select id="f-stock"><option value="1" selected>1 (In Stock)</option><option value="0">0 (Out of Stock)</option></select>
+              </label>
+              <label class="field"><span>Delivery Zone</span>
+                <select id="f-zone">
+                  <option value="centre" selected>centre</option>
+                  <option value="proche_banlieue">proche_banlieue</option>
+                  <option value="banlieue">banlieue</option>
+                  <option value="rurale">rurale</option>
+                </select>
+              </label>
+              <label class="field"><span>Weather</span>
+                <select id="f-weather">
+                  <option value="normal" selected>normal</option>
+                  <option value="pluie">pluie</option>
+                  <option value="neige">neige</option>
+                  <option value="orage">orage</option>
+                </select>
+              </label>
+              <label class="field"><span>Customer Type</span>
+                <select id="f-cust"><option value="premium" selected>premium</option><option value="standard">standard</option></select>
+              </label>
+              <label class="field"><span>X-Trace-Id Header</span><input id="f-trace" class="mono" type="text" value="ui-demo-001"></label>
+
+              <div class="field-full">
+                <button type="submit" class="primary" style="width:100%;padding:0.6rem;">Run Prediction (POST /v1/predictions)</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="header-top" style="padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
+                <h2>Prediction Response</h2>
+                <span id="pred-latency" class="mono kpi-label">—</span>
+              </div>
+
+              <div class="result-box">
+                <div class="kpi-label">Eligibility Decision</div>
+                <div style="margin-top:0.55rem;"><span id="pred-badge" class="badge badge-non">Submit an order to score</span></div>
+                <div style="max-width:300px;margin:1rem auto 0;">
+                  <div class="kv-row mono" style="font-size:0.78rem;">
+                    <span class="kpi-label">Confidence</span>
+                    <strong id="pred-prob-text">0.0%</strong>
+                  </div>
+                  <div class="bar-track"><div id="pred-prob-bar" class="bar-fill" style="width:0%;"></div></div>
+                </div>
+              </div>
+
+              <div class="kv-list">
+                <div class="kv-row"><span class="kpi-label">Echoed X-Trace-Id</span><code id="pred-trace" class="text-accent">—</code></div>
+                <div class="kv-row"><span class="kpi-label">Order ID</span><code id="pred-order-id">—</code></div>
+                <div class="kv-row"><span class="kpi-label">Model Version</span><code id="pred-version">—</code></div>
+                <div class="kv-row"><span class="kpi-label">Timestamp (UTC)</span><code id="pred-time">—</code></div>
+              </div>
+            </div>
+
+            <p class="subtitle" style="border-top:1px solid var(--border);padding-top:0.7rem;margin-top:1rem;">
+              Every prediction updates Prometheus counters, probability histogram buckets, and correlated trace logs in Tab 3.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: MONITORING & OBSERVABILITY -->
+      <section id="panel-monitoring" class="panel hidden stack" role="tabpanel" aria-labelledby="tab-monitoring">
+        <div class="grid-4">
+          <div class="card">
+            <div class="kpi-label">HTTP Requests</div>
+            <div id="m-http-total" class="kpi-value tabular">0</div>
+            <div id="m-http-err" class="kpi-sub text-ok">0.0% error rate</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Total ML Predictions</div>
+            <div id="m-ml-total" class="kpi-value tabular">0</div>
+            <div id="m-ml-split" class="kpi-sub">0.0% OUI · 0.0% NON</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Avg Inference Latency</div>
+            <div id="m-ml-lat" class="kpi-value tabular">0.0 <span style="font-size:0.85rem;color:var(--muted);">ms</span></div>
+            <div class="kpi-sub text-ok">Live Prometheus histogram</div>
+          </div>
+          <div class="card">
+            <div class="kpi-label">Active Model Gauge</div>
+            <div id="m-model-avail" class="kpi-value tabular text-ok">0.0</div>
+            <div id="m-model-scores" class="kpi-sub">Loading metrics...</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="header-top">
+              <div>
+                <h2>Probability Distribution (ML Drift)</h2>
+                <p class="subtitle">Live Prometheus <code class="mono">ml_prediction_probability</code> buckets</p>
+              </div>
+              <button type="button" onclick="refreshMonitoring()">Refresh</button>
+            </div>
+            <div id="prob-histogram" class="hist-grid"></div>
+            <div class="hist-labels mono">
+              <span>.1</span><span>.2</span><span>.3</span><span>.4</span><span>.5</span>
+              <span>.6</span><span>.7</span><span>.8</span><span>.9</span><span>1.0</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>HTTP Route Breakdown</h2>
+            <p class="subtitle" style="margin-bottom:0.75rem;">Bounded route templates from <code class="mono">http_requests_total</code></p>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>Route</th><th>Method</th><th>Status</th><th style="text-align:right;">Count</th></tr></thead>
+                <tbody id="routes-tbody" class="mono">
+                  <tr><td colspan="4" style="color:var(--muted);">No HTTP metrics recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="header-top">
+            <div>
+              <h2>Recent Correlated Events (Traces &amp; Logs)</h2>
+              <p class="subtitle">Standard semi-structured stdout format with <code class="mono">trace_id</code> correlation</p>
+            </div>
+          </div>
+          <div id="trace-feed" class="log-feed mono">Waiting for live events...</div>
+        </div>
+      </section>
+
+      <!-- TAB 4: MODEL CARD & RETRAINING -->
+      <section id="panel-model" class="panel hidden stack" role="tabpanel" aria-labelledby="tab-model">
+        <div class="grid-5">
+          <div class="card"><div class="kpi-label">ROC-AUC</div><div id="mc-roc" class="kpi-value tabular">—</div><div id="mc-roc-status" class="kpi-sub">—</div></div>
+          <div class="card"><div class="kpi-label">F1-Score</div><div id="mc-f1" class="kpi-value tabular">—</div><div id="mc-f1-status" class="kpi-sub">—</div></div>
+          <div class="card"><div class="kpi-label">Accuracy</div><div id="mc-acc" class="kpi-value tabular">—</div><div class="kpi-sub">Held-out 20% split</div></div>
+          <div class="card"><div class="kpi-label">Precision</div><div id="mc-prec" class="kpi-value tabular">—</div><div class="kpi-sub">Express class</div></div>
+          <div class="card"><div class="kpi-label">Recall</div><div id="mc-rec" class="kpi-value tabular">—</div><div class="kpi-sub">Express class</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Active Champion Model (<code class="mono">GET /v1/model</code>)</h2>
+            <dl class="meta-grid">
+              <div class="meta-item"><dt>Model Type</dt><dd id="mc-type">—</dd></div>
+              <div class="meta-item"><dt>Version / Threshold</dt><dd id="mc-ver">—</dd></div>
+              <div class="meta-item"><dt>Artifact Publishing</dt><dd>Atomic os.replace + st_mtime</dd></div>
+              <div class="meta-item"><dt>Trained At</dt><dd id="mc-trained" class="mono" style="font-size:0.78rem;">—</dd></div>
+            </dl>
+            <div class="kpi-label" style="font-weight:600;">Single Feature Contract (FEATURE_COLUMNS)</div>
+            <div id="mc-features" class="chip-wrap mono"></div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:1rem;">
+            <div>
+              <h2>Continuous Retraining Trigger (Apache Airflow)</h2>
+              <p class="subtitle">Dynamic hybrid trigger: <code class="mono">max(300, 5% × last_trained_count)</code> + Champion vs. Challenger gate</p>
+
+              <div class="meta-item" style="margin-top:0.9rem;">
+                <div class="kv-row mono" style="font-size:0.8rem;">
+                  <span>New Orders Toward Next Retrain</span>
+                  <strong id="rt-progress-text">0 / 300 (0.0%)</strong>
+                </div>
+                <div class="bar-track"><div id="rt-progress-bar" class="bar-fill" style="width:0%;background:var(--accent);"></div></div>
+                <div class="kv-row kpi-sub" style="margin-top:0.55rem;">
+                  <span id="rt-total-orders">Total DB Orders: 0</span>
+                  <span id="rt-last-trained">Last Trained At: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;padding-top:0.75rem;border-top:1px solid var(--border);">
+              <a class="btn-link primary" id="link-airflow-btn" href="http://127.0.0.1:8080" target="_blank" rel="noopener">Open Airflow DAG UI ↗</a>
+              <a class="btn-link" href="/v1/model" target="_blank" rel="noopener">Raw Model Card JSON ↗</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const appState = {
+      activeTab: 'logistics',
+      filter: 'all',
+      deliveries: [],
+      preparedIds: new Set(),
+      summary: { total: 0, express_count: 0, standard_count: 0, out_of_stock_count: 0 },
+    };
+
+    // Dynamically point external links to current host (works locally and on Azure VM)
+    const host = window.location.hostname || '127.0.0.1';
+    document.getElementById('link-rabbitmq').href = `http://${host}:15672`;
+    document.getElementById('link-airflow').href = `http://${host}:8080`;
+    document.getElementById('link-airflow-btn').href = `http://${host}:8080`;
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function switchTab(tab) {
+      appState.activeTab = tab;
+      ['logistics', 'predict', 'monitoring', 'model'].forEach((name) => {
+        const active = name === tab;
+        document.getElementById('tab-' + name).setAttribute('aria-selected', String(active));
+        document.getElementById('panel-' + name).classList.toggle('hidden', !active);
+      });
+      if (tab === 'monitoring' || tab === 'model') {
+        refreshMonitoring();
+      }
+    }
+
+    // ---- TAB 1: LOGISTICS STREAM ----
+    function setFilter(nextFilter) {
+      appState.filter = nextFilter;
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.filter === nextFilter));
+      });
+      renderDeliveries();
+    }
+
+    function togglePrepared(orderId) {
+      if (appState.preparedIds.has(orderId)) appState.preparedIds.delete(orderId);
+      else appState.preparedIds.add(orderId);
+      renderDeliveries();
+    }
+
+    function recomputeSummary() {
+      const items = appState.deliveries;
+      const express = items.filter((d) => d.decision === 'oui').length;
+      const oos = items.filter((d) => Number(d.stock_available) === 0).length;
+      appState.summary = {
+        total: items.length,
+        express_count: express,
+        standard_count: items.length - express,
+        out_of_stock_count: oos,
+      };
+    }
+
+    function renderDeliveries() {
+      document.getElementById('kpi-total').textContent = appState.summary.total;
+      document.getElementById('kpi-oui').textContent = appState.summary.express_count;
+      document.getElementById('kpi-non').textContent = appState.summary.standard_count;
+      document.getElementById('kpi-oos').textContent = appState.summary.out_of_stock_count;
+
+      const filtered = appState.deliveries.filter((d) => appState.filter === 'all' || d.decision === appState.filter);
+      const tbody = document.getElementById('deliveries-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:1.5rem;">No deliveries match the current filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.slice(0, 100).map((d) => {
+        const badge = d.decision === 'oui'
+          ? '<span class="badge badge-oui">EXPRESS (OUI)</span>'
+          : '<span class="badge badge-non">STANDARD (NON)</span>';
+        const stock = Number(d.stock_available) === 1
+          ? '<span class="text-ok">OK</span>'
+          : '<span class="text-warn" style="font-weight:700;">OUT OF STOCK</span>';
+        const prepared = appState.preparedIds.has(d.order_id);
+        const btn = prepared
+          ? `<button type="button" onclick="togglePrepared('${esc(d.order_id)}')" style="border-color:var(--express);color:var(--express);">Prepared ✓</button>`
+          : `<button type="button" onclick="togglePrepared('${esc(d.order_id)}')">Mark Prepared</button>`;
+        const probPct = (Number(d.probability) * 100).toFixed(1);
+        return `<tr>
+          <td data-label="Order ID" class="mono" style="font-weight:600;">${esc(d.order_id)}</td>
+          <td data-label="Decision">${badge}</td>
+          <td data-label="Probability" class="mono tabular">${probPct}%</td>
+          <td data-label="Zone">${esc(d.delivery_zone)}</td>
+          <td data-label="Weather">${esc(d.weather)}</td>
+          <td data-label="Weight / Dist" class="mono tabular">${esc(d.weight_kg)}kg / ${esc(d.distance_km)}km</td>
+          <td data-label="Stock">${stock}</td>
+          <td data-label="Customer">${esc(d.customer_type)}</td>
+          <td data-label="Prep Action">${btn}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function handleIncomingOrder(order) {
+      appState.deliveries = [order, ...appState.deliveries.filter((x) => x.order_id !== order.order_id)].slice(0, 100);
+      recomputeSummary();
+      const banner = document.getElementById('alert-banner');
+      const text = document.getElementById('alert-text');
+      if (order.decision === 'oui') {
+        banner.classList.add('express-hit');
+        text.textContent = `EXPRESS ALERT: Order ${order.order_id} (${order.delivery_zone}, prob=${(order.probability * 100).toFixed(1)}%) — prioritize dispatch!`;
+      } else {
+        banner.classList.remove('express-hit');
+        text.textContent = `Latest order scored: ${order.order_id} → STANDARD (${(order.probability * 100).toFixed(1)}%).`;
+      }
+      renderDeliveries();
+    }
+
+    async function loadRecentDeliveries() {
+      try {
+        const res = await fetch('/v1/stream/deliveries/recent?limit=50');
+        if (!res.ok) return;
+        const data = await res.json();
+        appState.deliveries = data.deliveries || [];
+        appState.summary = data.summary || appState.summary;
+        if (appState.deliveries.length) {
+          handleIncomingOrder(appState.deliveries[0]);
+        } else {
+          renderDeliveries();
+        }
+      } catch (_) {}
+    }
+
+    async function simulateOrder() {
+      try {
+        const res = await fetch('/v1/stream/simulate', { method: 'POST' });
+        if (res.ok) {
+          const scored = await res.json();
+          handleIncomingOrder(scored);
+        }
+      } catch (_) {}
+    }
+
+    function connectSSE() {
+      const sseLabel = document.getElementById('sse-status');
+      const es = new EventSource('/v1/stream/deliveries');
+      es.onopen = () => { sseLabel.textContent = 'active'; sseLabel.className = 'text-ok'; };
+      es.onmessage = (ev) => {
+        try { handleIncomingOrder(JSON.parse(ev.data)); } catch (_) {}
+      };
+      es.onerror = () => { sseLabel.textContent = 'reconnecting...'; sseLabel.className = 'text-warn'; };
+    }
+
+    // ---- TAB 2: PREDICT TESTER ----
+    function applyPreset(kind) {
+      const presets = {
+        fast:  { dist: 3.5, weight: 2.0, val: 120, prep: 12, cap: 0.90, hour: 11, dow: 2, stock: '1', zone: 'centre', weather: 'normal', cust: 'premium' },
+        rural: { dist: 32.0, weight: 18.5, val: 65, prep: 42, cap: 0.35, hour: 19, dow: 6, stock: '1', zone: 'rurale', weather: 'orage', cust: 'standard' },
+        oos:   { dist: 6.0, weight: 3.5, val: 95, prep: 18, cap: 0.75, hour: 14, dow: 3, stock: '0', zone: 'banlieue', weather: 'pluie', cust: 'standard' },
+      };
+      const p = presets[kind];
+      document.getElementById('f-dist').value = p.dist;
+      document.getElementById('f-weight').value = p.weight;
+      document.getElementById('f-val').value = p.val;
+      document.getElementById('f-prep').value = p.prep;
+      document.getElementById('f-cap').value = p.cap;
+      document.getElementById('f-hour').value = p.hour;
+      document.getElementById('f-dow').value = p.dow;
+      document.getElementById('f-stock').value = p.stock;
+      document.getElementById('f-zone').value = p.zone;
+      document.getElementById('f-weather').value = p.weather;
+      document.getElementById('f-cust').value = p.cust;
+    }
+
+    async function runPrediction(ev) {
+      ev.preventDefault();
+      const dow = Number(document.getElementById('f-dow').value);
+      const payload = {
+        hour: Number(document.getElementById('f-hour').value),
+        day_of_week: dow,
+        weekend: dow >= 5 ? 1 : 0,
+        distance_km: Number(document.getElementById('f-dist').value),
+        order_value_eur: Number(document.getElementById('f-val').value),
+        weight_kg: Number(document.getElementById('f-weight').value),
+        stock_available: Number(document.getElementById('f-stock').value),
+        preparation_time_min: Number(document.getElementById('f-prep').value),
+        carrier_capacity: Number(document.getElementById('f-cap').value),
+        weather: document.getElementById('f-weather').value,
+        delivery_zone: document.getElementById('f-zone').value,
+        customer_type: document.getElementById('f-cust').value,
+      };
+      const traceId = document.getElementById('f-trace').value.trim();
+      const headers = { 'Content-Type': 'application/json' };
+      if (traceId) headers['X-Trace-Id'] = traceId;
+
+      const res = await fetch('/v1/predictions', { method: 'POST', headers, body: JSON.stringify(payload) });
+      const echoedTrace = res.headers.get('X-Trace-Id') || '—';
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('pred-badge').className = 'badge badge-warn';
+        document.getElementById('pred-badge').textContent = `Error ${res.status}: ${data.message || 'Validation failed'}`;
+        return;
+      }
+
+      const isOui = data.decision === 'oui';
+      const pct = (Number(data.probability) * 100).toFixed(1);
+      const badge = document.getElementById('pred-badge');
+      badge.className = isOui ? 'badge badge-oui' : 'badge badge-non';
+      badge.textContent = isOui ? 'EXPRESS (OUI)' : 'STANDARD (NON)';
+
+      document.getElementById('pred-prob-text').textContent = `${pct}%`;
+      const bar = document.getElementById('pred-prob-bar');
+      bar.style.width = `${pct}%`;
+      bar.style.background = isOui ? 'var(--express)' : 'var(--warn)';
+      document.getElementById('pred-latency').textContent = `${data.latency_ms ?? 0} ms`;
+      document.getElementById('pred-trace').textContent = echoedTrace;
+      document.getElementById('pred-order-id').textContent = data.order_id;
+      document.getElementById('pred-version').textContent = data.model_version;
+      document.getElementById('pred-time').textContent = data.predicted_at;
+    }
+
+    // ---- TABS 3 & 4: MONITORING & MODEL CARD ----
+    async function refreshMonitoring() {
+      try {
+        const res = await fetch('/v1/monitoring/summary');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        // Global header pill
+        const avail = Boolean(data.model && data.model.available);
+        const version = data.model?.card?.model_version || 'unavailable';
+        document.getElementById('global-status-dot').className = avail ? 'status-dot' : 'status-dot warn';
+        document.getElementById('global-status-text').textContent = avail ? `API Ready · Model v${version}` : 'Model Unavailable';
+
+        // Tab 3 HTTP & ML KPIs
+        const http = data.http || {};
+        const ml = data.ml || {};
+        document.getElementById('m-http-total').textContent = http.total_requests ?? 0;
+        const errEl = document.getElementById('m-http-err');
+        errEl.textContent = `${http.error_rate_pct ?? 0}% error rate (${http.error_requests ?? 0} err)`;
+        errEl.className = (http.error_requests ?? 0) > 0 ? 'kpi-sub text-warn' : 'kpi-sub text-ok';
+
+        document.getElementById('m-ml-total').textContent = ml.total_predictions ?? 0;
+        const ouiPct = ml.oui_rate_pct ?? 0;
+        const nonPct = ml.total_predictions ? (100 - ouiPct).toFixed(1) : '0.0';
+        document.getElementById('m-ml-split').textContent = `${ouiPct}% OUI (${ml.oui_count ?? 0}) · ${nonPct}% NON (${ml.non_count ?? 0})`;
+        document.getElementById('m-ml-lat').innerHTML = `${ml.avg_latency_ms ?? 0} <span style="font-size:0.85rem;color:var(--muted);">ms</span>`;
+
+        const card = data.model?.card || null;
+        const metrics = card?.metrics || {};
+        document.getElementById('m-model-avail').textContent = avail ? '1.0' : '0.0';
+        document.getElementById('m-model-avail').className = avail ? 'kpi-value tabular text-ok' : 'kpi-value tabular text-warn';
+        document.getElementById('m-model-scores').textContent = metrics.roc_auc != null
+          ? `ROC-AUC ${Number(metrics.roc_auc).toFixed(4)} · F1 ${Number(metrics.f1_score ?? 0).toFixed(4)}`
+          : 'No model metrics';
+
+        // Probability histogram
+        const buckets = ml.probability_buckets || [];
+        const maxCount = Math.max(...buckets.map((b) => b.count), 1);
+        document.getElementById('prob-histogram').innerHTML = buckets.map((b, idx) => {
+          const pctH = b.count > 0 ? Math.max(8, Math.round((b.count / maxCount) * 100)) : 4;
+          return `<div class="hist-col">
+            <span class="hist-count mono">${b.count}</span>
+            <div class="hist-bar ${idx >= 5 ? 'high' : ''}" style="height:${pctH}%;"></div>
+          </div>`;
+        }).join('');
+
+        // Routes table
+        const routes = http.routes || [];
+        document.getElementById('routes-tbody').innerHTML = routes.length
+          ? routes.map((r) => `<tr>
+              <td>${esc(r.path)}</td>
+              <td>${esc(r.method)}</td>
+              <td class="${String(r.status).startsWith('2') ? 'text-ok' : 'text-warn'}">${esc(r.status)}</td>
+              <td style="text-align:right;">${r.count}</td>
+            </tr>`).join('')
+          : '<tr><td colspan="4" style="color:var(--muted);">No HTTP metrics recorded yet.</td></tr>';
+
+        // Recent correlated trace logs
+        const events = data.recent_events || [];
+        document.getElementById('trace-feed').innerHTML = events.length
+          ? events.map((e) => `<div>${esc(e.timestamp)} | INFO | ${esc(e.source)} | <span class="text-accent">trace_id=${esc(e.trace_id)}</span> | event=${esc(e.event)} ${esc(e.message)}</div>`).join('')
+          : '<div style="color:var(--muted);">No correlated events recorded yet.</div>';
+
+        // Tab 4 Model Card & Retraining
+        const rt = data.retraining || {};
+        const minRoc = Number(rt.min_roc_auc ?? 0.75);
+        const minF1 = Number(rt.min_f1_score ?? 0.70);
+        if (card) {
+          const roc = Number(metrics.roc_auc ?? 0);
+          const f1 = Number(metrics.f1_score ?? 0);
+          document.getElementById('mc-roc').textContent = roc.toFixed(4);
+          document.getElementById('mc-roc').className = `kpi-value tabular ${roc >= minRoc ? 'text-ok' : 'text-warn'}`;
+          document.getElementById('mc-roc-status').textContent = `${roc >= minRoc ? 'PASS' : 'BELOW'} ≥ ${minRoc.toFixed(2)} floor`;
+          document.getElementById('mc-roc-status').className = `kpi-sub ${roc >= minRoc ? 'text-ok' : 'text-warn'}`;
+
+          document.getElementById('mc-f1').textContent = f1.toFixed(4);
+          document.getElementById('mc-f1').className = `kpi-value tabular ${f1 >= minF1 ? 'text-ok' : 'text-warn'}`;
+          document.getElementById('mc-f1-status').textContent = `${f1 >= minF1 ? 'PASS' : 'BELOW'} ≥ ${minF1.toFixed(2)} floor`;
+          document.getElementById('mc-f1-status').className = `kpi-sub ${f1 >= minF1 ? 'text-ok' : 'text-warn'}`;
+
+          document.getElementById('mc-acc').textContent = Number(metrics.accuracy ?? 0).toFixed(4);
+          document.getElementById('mc-prec').textContent = Number(metrics.precision ?? 0).toFixed(4);
+          document.getElementById('mc-rec').textContent = Number(metrics.recall ?? 0).toFixed(4);
+          document.getElementById('mc-type').textContent = card.model_type || '—';
+          document.getElementById('mc-ver').textContent = `v${card.model_version || '—'} · τ = ${card.threshold ?? 0.5}`;
+          document.getElementById('mc-trained').textContent = card.trained_at || 'N/A';
+          document.getElementById('mc-features').innerHTML = (card.features || []).map((f) => `<span class="chip">${esc(f)}</span>`).join('');
+        }
+
+        const pct = Number(rt.progress_pct ?? 0);
+        document.getElementById('rt-progress-text').textContent = `${rt.new_orders_since_train ?? 0} / ${rt.next_threshold ?? 300} (${pct}%)`;
+        document.getElementById('rt-progress-bar').style.width = `${pct}%`;
+        document.getElementById('rt-total-orders').textContent = `Total DB Orders: ${rt.total_orders ?? 0}`;
+        document.getElementById('rt-last-trained').textContent = `Last Trained At: ${rt.last_trained_order_count ?? 0}`;
+      } catch (_) {}
+    }
+
+    // Boot sequence
+    loadRecentDeliveries();
+    connectSSE();
+    refreshMonitoring();
+    setInterval(() => {
+      if (appState.activeTab === 'monitoring' || appState.activeTab === 'model') {
+        refreshMonitoring();
+      }
+    }, 5000);
+  </script>
+</body>
+</html>

@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Mapping
 from datetime import date, datetime
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -77,13 +77,23 @@ def harmonize_categories(df: pd.DataFrame) -> pd.DataFrame:
     return data
 
 
+def _as_series(df: pd.DataFrame, column: str) -> pd.Series:
+    """Extract a single DataFrame column with an explicit Series type."""
+    return cast(pd.Series, df[column])
+
+
+def _to_numeric_series(series: pd.Series) -> pd.Series:
+    """Convert a Series to numeric values with an explicit Series return type."""
+    return cast(pd.Series, pd.to_numeric(series, errors="coerce"))
+
+
 def _normalize_carrier_capacity_series(series: pd.Series) -> pd.Series:
     """Scale ERP-range carrier_capacity [5, 50] to [0, 1] row-wise.
 
     Already-normalized values in [0, 1] are preserved unchanged; invalid values in
     (1, 5) remain unscaled so downstream sanity checks reject them.
     """
-    numeric = pd.to_numeric(series, errors="coerce")
+    numeric = _to_numeric_series(series)
     erp_mask = numeric >= ERP_CARRIER_CAPACITY_MIN
     normalized = numeric.copy()
     normalized.loc[erp_mask] = (
@@ -150,24 +160,26 @@ def compute_ground_truth_labels(
     """Compute order_id-deterministic eligibility labels for unlabelled ERP orders."""
     data = harmonize_categories(df)
 
-    zone_penalty = data["delivery_zone"].map(
+    zone_penalty = _as_series(data, "delivery_zone").map(
         {"centre": 0.0, "proche_banlieue": 0.10, "banlieue": 0.25, "rurale": 0.45}
     ).fillna(0.10)
 
-    weather_penalty = data["weather"].map(
+    weather_penalty = _as_series(data, "weather").map(
         {"normal": 0.0, "pluie": 0.10, "neige": 0.25, "orage": 0.30}
     ).fillna(0.0)
 
-    customer_bonus = (data["customer_type"] == "premium").astype(int) * 0.15
+    customer_bonus = (_as_series(data, "customer_type") == "premium").astype(int) * 0.15
 
-    carrier = _normalize_carrier_capacity_series(data["carrier_capacity"]).fillna(0.5)
+    carrier = _normalize_carrier_capacity_series(
+        _as_series(data, "carrier_capacity")
+    ).fillna(0.5)
 
-    prep_time = pd.to_numeric(data["preparation_time_min"], errors="coerce").fillna(20.0)
-    weekend = pd.to_numeric(data["weekend"], errors="coerce").fillna(0)
-    hour = pd.to_numeric(data["hour"], errors="coerce").fillna(12)
-    dist = pd.to_numeric(data["distance_km"], errors="coerce").fillna(10.0)
-    weight = pd.to_numeric(data["weight_kg"], errors="coerce").fillna(5.0)
-    stock = pd.to_numeric(data["stock_available"], errors="coerce").fillna(1)
+    prep_time = _to_numeric_series(_as_series(data, "preparation_time_min")).fillna(20.0)
+    weekend = _to_numeric_series(_as_series(data, "weekend")).fillna(0)
+    hour = _to_numeric_series(_as_series(data, "hour")).fillna(12)
+    dist = _to_numeric_series(_as_series(data, "distance_km")).fillna(10.0)
+    weight = _to_numeric_series(_as_series(data, "weight_kg")).fillna(5.0)
+    stock = _to_numeric_series(_as_series(data, "stock_available")).fillna(1)
 
     score = (
         2.5
@@ -185,7 +197,7 @@ def compute_ground_truth_labels(
 
     probability = 1.0 / (1.0 + np.exp(-score.to_numpy(dtype=float)))
     if "order_id" in data.columns:
-        order_ids = data["order_id"].astype(str).tolist()
+        order_ids = [str(val) for val in _as_series(data, "order_id").astype(str).tolist()]
     else:
         order_ids = [str(idx) for idx in df.index]
 
@@ -222,28 +234,28 @@ def validate_dataset(df: pd.DataFrame) -> bool:
             f"Missing required columns: {sorted(missing_columns)}"
         )
 
-    if df["order_id"].duplicated().any():
+    if _as_series(df, "order_id").duplicated().any():
         raise ValueError("Duplicate order_id values found.")
 
-    if df["express_eligible"].isna().any():
+    if _as_series(df, "express_eligible").isna().any():
         raise ValueError("Target variable contains missing values.")
 
-    if not df["hour"].between(0, 23).all():
+    if not _as_series(df, "hour").between(0, 23).all():
         raise ValueError("Invalid hour values detected.")
 
-    if not df["distance_km"].ge(0).all():
+    if not _as_series(df, "distance_km").ge(0).all():
         raise ValueError("Distance cannot be negative.")
 
-    if not df["weight_kg"].ge(0).all():
+    if not _as_series(df, "weight_kg").ge(0).all():
         raise ValueError("Weight cannot be negative.")
 
-    if not df["preparation_time_min"].ge(0).all():
+    if not _as_series(df, "preparation_time_min").ge(0).all():
         raise ValueError("Preparation time cannot be negative.")
 
-    if not df["carrier_capacity"].between(0, 1).all():
+    if not _as_series(df, "carrier_capacity").between(0, 1).all():
         raise ValueError("Carrier capacity must be between 0 and 1.")
 
-    if not df["stock_available"].isin([0, 1]).all():
+    if not _as_series(df, "stock_available").isin([0, 1]).all():
         raise ValueError("The stock_available variable must only contain 0 or 1.")
 
     return True
@@ -293,7 +305,7 @@ def clean_orders_data(df: pd.DataFrame) -> pd.DataFrame:
     # Normalize ERP carrier_capacity [5, 50] to [0, 1] row-wise without corrupting API [0, 1] rows
     if "carrier_capacity" in cleaned.columns:
         cleaned["carrier_capacity"] = _normalize_carrier_capacity_series(
-            cleaned["carrier_capacity"]
+            _as_series(cleaned, "carrier_capacity")
         )
 
     # Harmonize categories
@@ -325,7 +337,7 @@ def clean_orders_data(df: pd.DataFrame) -> pd.DataFrame:
     cleaned = cleaned[cleaned["distance_km"] >= 0]
     cleaned = cleaned[cleaned["weight_kg"] >= 0]
     cleaned = cleaned[cleaned["preparation_time_min"] >= 0]
-    cleaned = cleaned[cleaned["carrier_capacity"].between(0.0, 1.0)]
+    cleaned = cleaned[_as_series(cleaned, "carrier_capacity").between(0.0, 1.0)]
     cleaned = cleaned[cleaned["stock_available"].isin([0, 1])]
     cleaned["express_eligible"] = cleaned["express_eligible"].astype(int)
 

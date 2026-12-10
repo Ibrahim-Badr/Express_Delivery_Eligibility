@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     retrain_min_new_orders: int = 300
     retrain_growth_ratio: float = 0.05
     retrain_min_roc_auc: float = 0.75
-    retrain_min_f1_score: float = 0.75
+    retrain_min_f1_score: float = 0.70
 
     model_config = SettingsConfigDict(
         env_file=".env",

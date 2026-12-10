@@ -1,7 +1,7 @@
 # ADR 0003: Deployment Platform Choice
 
 ## Context
-The Express Delivery Eligibility platform consists of multiple cooperating services: PostgreSQL (`db`), RabbitMQ (`rabbitmq`), the ERP data simulator (`erp-simulator`), the initial training job (`trainer`), the FastAPI inference & Logistics Operator Dashboard service (`api`), and the Apache Airflow retraining orchestrator (`airflow`). We must select a compute and container platform under a strict student budget on Microsoft Azure ($88 credit and 12-month free tiers: 750 hours/month Linux VM and 750 hours/month Azure Database for PostgreSQL).
+The Express Delivery Eligibility platform consists of multiple cooperating services: PostgreSQL (`db`), RabbitMQ (`rabbitmq`), the ERP data simulator (`erp-simulator`), the initial training job (`trainer`), the FastAPI inference & Logistics Operator Dashboard service (`api`), and the Apache Airflow retraining orchestrator (`airflow`). We must select a compute and container platform under a strict student budget on Microsoft Azure ($91 credit and 12-month free tiers: 750 hours/month `B2ats_v2` Linux VM, 2 × `P6` 64 GiB disks, and 750 hours/month Azure Database for PostgreSQL `B1ms`; see ADR 0012 for the detailed cost breakdown).
 
 ## Decision
 We select **Docker & Docker Compose** running on a **Hybrid Azure IaaS / PaaS Platform**:

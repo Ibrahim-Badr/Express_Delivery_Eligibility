@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import sys
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict
@@ -291,11 +292,11 @@ def test_erp_simulator_live_batches_default_to_today():
     written_batches: list[list[dict[str, object]]] = []
 
     class CaptureWriter:
-        def write(self, orders):
+        def write(self, orders: Sequence[dict[str, object]]) -> int:
             written_batches.append(list(orders))
             return len(orders)
 
-        def close(self):
+        def close(self) -> None:
             return None
 
     config = SimulationConfig(

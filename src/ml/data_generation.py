@@ -11,8 +11,8 @@ def generate_orders_dataset(n_rows: int = 6000, random_state: int = 42) -> pd.Da
     rng = np.random.default_rng(random_state)
     order_date = pd.date_range(start="2025-01-01", end="2025-12-31", periods=n_rows)
     hour = rng.integers(7, 23, size=n_rows)
-    day_of_week = pd.Series(order_date).dt.dayofweek.to_numpy()
-    weekend = (day_of_week >= 5).astype(int)
+    day_of_week = np.asarray(pd.Series(order_date).dt.day_of_week, dtype=int)
+    weekend = np.asarray(day_of_week >= 5, dtype=int)
 
     data = pd.DataFrame(
         {

@@ -106,8 +106,10 @@ def test_clean_orders_data_preserves_mixed_erp_and_api_carrier_capacity():
     mixed = pd.concat([erp_rows, api_row, invalid_row], ignore_index=True)
     cleaned = clean_orders_data(mixed)
 
-    assert "BAD-CAP-01" not in set(cleaned["order_id"])
-    api_cap = cleaned.loc[cleaned["order_id"] == "API-MIXED-01", "carrier_capacity"].iloc[0]
-    erp_cap = cleaned.loc[cleaned["order_id"] == "CMD-000001", "carrier_capacity"].iloc[0]
-    assert api_cap == pytest.approx(0.85)
-    assert erp_cap == pytest.approx(0.70)
+    cap_by_id = {
+        str(row["order_id"]): float(row["carrier_capacity"])
+        for row in cleaned.to_dict(orient="records")
+    }
+    assert "BAD-CAP-01" not in cap_by_id
+    assert cap_by_id["API-MIXED-01"] == pytest.approx(0.85)
+    assert cap_by_id["CMD-000001"] == pytest.approx(0.70)

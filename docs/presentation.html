@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Éligibilité Livraison Express — Industrialisation IA End-to-End</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-alt: #f1f5f9;
+      --border: #d8e2ef;
+      --text: #0f172a;
+      --muted: #475569;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --red: #e11d48;
+      --red-soft: #fff1f2;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.07);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    .deck { display: flex; flex-direction: column; height: 100vh; width: 100vw; background: var(--bg); }
+
+    /* Top Workflow Stepper Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.65rem 1.75rem;
+      background: #ffffff;
+      border-bottom: 1.5px solid var(--border);
+      flex-shrink: 0;
+    }
+    .brand { font-weight: 900; font-size: 0.95rem; color: var(--text); white-space: nowrap; }
+    .brand span { color: var(--blue); }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding: 0.1rem 0;
+    }
+    .step-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1.5px solid var(--border);
+      border-radius: 999px;
+      padding: 0.3rem 0.72rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .step-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .step-btn.done { background: var(--green-soft); border-color: #a7f3d0; color: var(--green); }
+    .step-btn.active { background: var(--blue); border-color: var(--blue); color: #ffffff; transform: scale(1.04); }
+
+    .progress { height: 4px; background: var(--surface-alt); flex-shrink: 0; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--green), var(--purple));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Full-Canvas Stage */
+    .stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem 2.25rem;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1480px;
+      height: 100%;
+      max-height: 860px;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1.15rem;
+    }
+    .slide.active { display: flex; }
+
+    /* Smooth Animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(22px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -40; }
+    }
+    @keyframes growX {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+    @keyframes growY {
+      from { transform: scaleY(0); }
+      to { transform: scaleY(1); }
+    }
+    .slide.active .anim { animation: fadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .slide.active .d1 { animation-delay: 0.05s; }
+    .slide.active .d2 { animation-delay: 0.13s; }
+    .slide.active .d3 { animation-delay: 0.21s; }
+    .slide.active .d4 { animation-delay: 0.29s; }
+    .slide.active .d5 { animation-delay: 0.37s; }
+
+    .nano-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      animation: floatSlow 5.5s ease-in-out infinite;
+    }
+    .flow-line { stroke-dasharray: 12 8; animation: dashFlow 1.3s linear infinite; }
+    .slide.active .bar-x { transform-origin: left center; animation: growX 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    .slide.active .bar-y { transform-origin: bottom center; animation: growY 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .nano-img, .flow-line, .anim, .bar-x, .bar-y { animation: none !important; }
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 1.75rem;
+      background: #ffffff;
+      border-top: 1.5px solid var(--border);
+      flex-shrink: 0;
+    }
+    .controls { display: flex; gap: 0.5rem; align-items: center; }
+    button.nav-btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+      border-radius: 0.55rem;
+      padding: 0.48rem 1.05rem;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.nav-btn:hover { border-color: var(--blue); color: var(--blue); }
+    button.nav-btn.primary { background: var(--blue); color: #ffffff; border-color: var(--blue); }
+    button.nav-btn.primary:hover { opacity: 0.92; color: #ffffff; }
+
+    /* Big Clean Typography & Shapes */
+    .pill-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      width: fit-content;
+      font-size: 0.84rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--blue);
+      background: var(--blue-soft);
+      border: 1.5px solid #bfdbfe;
+      padding: 0.32rem 0.9rem;
+      border-radius: 999px;
+    }
+    h1 { margin: 0; font-size: clamp(2.5rem, 4.4vw, 3.8rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.06; }
+    h2 { margin: 0; font-size: clamp(1.75rem, 2.8vw, 2.45rem); font-weight: 900; letter-spacing: -0.02em; line-height: 1.12; }
+    .lead { margin: 0; font-size: 1.08rem; color: var(--muted); font-weight: 500; }
+
+    .split-hero { display: grid; grid-template-columns: 0.95fr 1.25fr; gap: 1.5rem; align-items: center; }
+    .split-visual { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 1.5rem; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem; align-items: center; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; }
+
+    .shape {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 1.2rem;
+      padding: 1.25rem 1.35rem;
+      box-shadow: var(--shadow);
+    }
+    .shape.blue { background: var(--blue-soft); border-color: #93c5fd; }
+    .shape.green { background: var(--green-soft); border-color: #6ee7b7; }
+    .shape.amber { background: var(--amber-soft); border-color: #fcd34d; }
+    .shape.purple { background: var(--purple-soft); border-color: #c4b5fd; }
+
+    .kpi-big { font-size: 2.35rem; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.92rem; font-weight: 600; color: var(--muted); margin-top: 0.3rem; }
+    .card-title { font-size: 1.12rem; font-weight: 900; margin-bottom: 0.3rem; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
+    .chip {
+      padding: 0.32rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      color: var(--text);
+    }
+    .chip.blue { border-color: #93c5fd; color: var(--blue); }
+    .chip.green { border-color: #6ee7b7; color: var(--green); }
+    .chip.amber { border-color: #fcd34d; color: var(--amber); }
+
+    .svg-frame {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 1.25rem;
+      padding: 1rem;
+      box-shadow: var(--shadow);
+      width: 100%;
+    }
+
+    /* Big Step Cards (Workflow) */
+    .wf-card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 1.15rem;
+      padding: 1.1rem 1rem;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+    .wf-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 0.75rem;
+      font-size: 1.15rem;
+      font-weight: 900;
+      color: #ffffff;
+      background: var(--blue);
+    }
+
+    @media (max-width: 1000px) {
+      .split-hero, .split-visual, .grid-2, .grid-3, .grid-4, .grid-5 { grid-template-columns: 1fr; }
+      .stage { padding: 1rem; overflow-y: auto; }
+      .slide { max-height: none; }
+    }
+    @media print {
+      html, body, .deck, .stage { height: auto; overflow: visible; }
+      .topbar, .footer, .progress { display: none; }
+      .slide { display: flex !important; page-break-after: always; max-height: none; margin-bottom: 2rem; }
+      .nano-img, .anim, .bar-x, .bar-y { animation: none !important; opacity: 1 !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <!-- Persistent Linear Workflow Header -->
+    <header class="topbar">
+      <div class="brand">Éligibilité <span>Livraison Express</span></div>
+      <nav id="stepper" class="stepper" aria-label="Workflow de la présentation"></nav>
+      <div id="counter" class="mono" style="font-weight:800;font-size:0.86rem;">1 / 9</div>
+    </header>
+    <div class="progress"><div id="pfill" class="progress-fill" style="width:11%;"></div></div>
+
+    <main class="stage">
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 1 : COUVERTURE END-TO-END                                 -->
+      <!-- =============================================================== -->
+      <section class="slide active" data-step="0. Intro">
+        <div class="split-hero">
+          <div style="display:flex;flex-direction:column;gap:1.1rem;">
+            <span class="pill-step anim">M2 · Industrialisation de l'IA dans le Cloud</span>
+            <h1 class="anim d1">Éligibilité Livraison Express</h1>
+            <p class="lead anim d2">Workflow complet <strong>End-to-End</strong> : de la donnée ERP brute jusqu'à la prédiction temps réel, l'auto-réentraînement, l'observabilité et le Cloud Azure.</p>
+            <div class="grid-2 anim d3" style="gap:0.9rem;">
+              <div class="shape blue">
+                <div class="kpi-big" style="color:var(--blue);">6 Conteneurs</div>
+                <div class="kpi-sub">Postgres · RabbitMQ · ERP · API · Airflow</div>
+              </div>
+              <div class="shape green">
+                <div class="kpi-big" style="color:var(--green);">0,9050 AUC</div>
+                <div class="kpi-sub">F1 0,7603 · Latence moy. 5,31 ms</div>
+              </div>
+              <div class="shape purple">
+                <div class="kpi-big" style="color:var(--purple);">13 ADRs · 37 Tests</div>
+                <div class="kpi-sub">Ruff · Pylint ≥ 8 · Trivy · GHCR v1.2.0</div>
+              </div>
+              <div class="shape amber">
+                <div class="kpi-big" style="color:var(--amber);">0 $ / mois</div>
+                <div class="kpi-sub">Azure Free Tier (91 $ crédit intact)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="anim d2">
+            <img class="nano-img" src="assets/hero.jpg" alt="Écosystème MLOps Livraison Express" style="max-height:560px;" />
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 2 : ÉTAPE 1 — LES DONNÉES & LE CONTRAT ETL                -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="1. Données">
+        <span class="pill-step anim">Étape 1 · Source de Données &amp; Contrat ETL</span>
+        <h2 class="anim d1">Quelles données ? Anomalies ERP &amp; Contrat Unique</h2>
+
+        <div class="split-visual">
+          <div class="anim d2">
+            <img class="nano-img" src="assets/data_contract.jpg" alt="Pipeline ETL et Contrat de Données" style="max-height:460px;" />
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:0.95rem;">
+            <div class="shape blue anim d2">
+              <div class="card-title" style="color:var(--blue);">12 Features (<code class="mono">FEATURE_COLUMNS</code>) → Cible <code class="mono">express_eligible</code> (0/1)</div>
+              <div class="chip-row">
+                <span class="chip blue">distance_km</span>
+                <span class="chip blue">weight_kg</span>
+                <span class="chip blue">order_value_eur</span>
+                <span class="chip blue">preparation_time_min</span>
+                <span class="chip blue">carrier_capacity</span>
+                <span class="chip blue">hour · day_of_week · weekend</span>
+                <span class="chip green">stock_available</span>
+                <span class="chip amber">weather</span>
+                <span class="chip amber">delivery_zone</span>
+                <span class="chip amber">customer_type</span>
+              </div>
+            </div>
+
+            <div class="shape amber anim d3">
+              <div class="card-title" style="color:var(--amber);">Anomalies Réelles ERP (2015 → Aujourd'hui · 11 000+ lignes)</div>
+              <div class="kpi-sub">• <code class="mono">weekend = NULL</code> avant 07/2015 · <code class="mono">preparation_time_min = NULL</code> avant 07/2017</div>
+              <div class="kpi-sub">• Unités mixtes : ERP <code class="mono">[5, 50]</code> vs API <code class="mono">[0, 1]</code> · Catégories EN (<code class="mono">rain/suburb</code>) → FR</div>
+            </div>
+
+            <div class="shape green anim d4">
+              <div class="card-title" style="color:var(--green);">Garanties Data Engineering (<code class="mono">src/etl/cleaning.py</code>)</div>
+              <div class="kpi-sub">• Normalisation <strong>ligne par ligne</strong> (<code class="mono">≥ 5.0 → /50</code>) · Rejet hors-bornes (<code class="mono">1.5</code>)</div>
+              <div class="kpi-sub">• Labels <strong>SHA-256 déterministes par <code class="mono">order_id</code></strong> + <code class="mono">ORDER BY order_id</code> (zéro drift de vérité)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 3 : ÉTAPE 2 — ARCHITECTURE GLOBALE END-TO-END             -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="2. Architecture">
+        <span class="pill-step anim">Étape 2 · Architecture Globale End-to-End</span>
+        <h2 class="anim d1">Parcours Complet d'une Commande (① → ⑤)</h2>
+
+        <div class="svg-frame anim d2">
+          <svg viewBox="0 0 1280 490" width="100%" height="auto">
+            <defs>
+              <marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#2563eb"/></marker>
+              <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#059669"/></marker>
+              <marker id="aa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#d97706"/></marker>
+            </defs>
+
+            <!-- 1. ERP -->
+            <rect x="20" y="165" width="215" height="160" rx="20" fill="#eff6ff" stroke="#2563eb" stroke-width="3"/>
+            <circle cx="52" cy="197" r="18" fill="#2563eb"/><text x="52" y="203" fill="#fff" font-size="16" font-weight="900" text-anchor="middle">1</text>
+            <text x="142" y="203" fill="#0f172a" font-size="19" font-weight="900" text-anchor="middle">ERP Simulator</text>
+            <text x="127" y="238" fill="#475569" font-size="14" font-weight="700" text-anchor="middle">erp/ · UID 10002</text>
+            <rect x="38" y="260" width="179" height="42" rx="10" fill="#fff" stroke="#bfdbfe" stroke-width="1.5"/>
+            <text x="127" y="286" fill="#2563eb" font-size="14" font-weight="800" text-anchor="middle">11k histo + 5 cmd / 5s</text>
+
+            <!-- 2A. PostgreSQL -->
+            <rect x="305" y="42" width="230" height="138" rx="20" fill="#ecfdf5" stroke="#059669" stroke-width="3"/>
+            <circle cx="337" cy="74" r="18" fill="#059669"/><text x="337" y="80" fill="#fff" font-size="15" font-weight="900" text-anchor="middle">2A</text>
+            <text x="438" y="80" fill="#0f172a" font-size="19" font-weight="900" text-anchor="middle">PostgreSQL 17</text>
+            <text x="420" y="112" fill="#475569" font-size="13.5" font-weight="700" text-anchor="middle">Réseau interne (ACID)</text>
+            <rect x="328" y="128" width="184" height="36" rx="9" fill="#fff" stroke="#a7f3d0"/>
+            <text x="420" y="151" fill="#059669" font-size="13.5" font-weight="800" text-anchor="middle">orders + predictions</text>
+
+            <!-- 2B. RabbitMQ -->
+            <rect x="305" y="308" width="230" height="138" rx="20" fill="#fffbeb" stroke="#d97706" stroke-width="3"/>
+            <circle cx="337" cy="340" r="18" fill="#d97706"/><text x="337" y="346" fill="#fff" font-size="15" font-weight="900" text-anchor="middle">2B</text>
+            <text x="438" y="346" fill="#0f172a" font-size="19" font-weight="900" text-anchor="middle">RabbitMQ 3.13</text>
+            <text x="420" y="378" fill="#475569" font-size="13.5" font-weight="700" text-anchor="middle">File live_orders (pika)</text>
+            <rect x="328" y="394" width="184" height="36" rx="9" fill="#fff" stroke="#fde68a"/>
+            <text x="420" y="417" fill="#d97706" font-size="13.5" font-weight="800" text-anchor="middle">Streaming · UI :15672</text>
+
+            <!-- 3. Trainer & Airflow -->
+            <rect x="615" y="36" width="250" height="150" rx="20" fill="#f5f3ff" stroke="#7c3aed" stroke-width="3"/>
+            <circle cx="647" cy="68" r="18" fill="#7c3aed"/><text x="647" y="74" fill="#fff" font-size="16" font-weight="900" text-anchor="middle">3</text>
+            <text x="758" y="74" fill="#0f172a" font-size="19" font-weight="900" text-anchor="middle">Airflow &amp; Trainer</text>
+            <text x="740" y="106" fill="#7c3aed" font-size="14" font-weight="800" text-anchor="middle">DAG */2 min · UI :8080</text>
+            <text x="740" y="132" fill="#475569" font-size="13.5" font-weight="700" text-anchor="middle">Seuil hybride max(300, 5%)</text>
+            <text x="740" y="160" fill="#059669" font-size="14" font-weight="800" text-anchor="middle">Champion-Challenger + MLflow</text>
+
+            <!-- 4. Atomic Volume -->
+            <rect x="630" y="220" width="220" height="82" rx="16" fill="#ffffff" stroke="#059669" stroke-dasharray="8,5" stroke-width="3"/>
+            <circle cx="658" cy="261" r="16" fill="#059669"/><text x="658" y="266" fill="#fff" font-size="14" font-weight="900" text-anchor="middle">4</text>
+            <text x="752" y="253" fill="#059669" font-size="16" font-weight="900" text-anchor="middle">/app/artifacts</text>
+            <text x="752" y="278" fill="#475569" font-size="13" font-weight="700" text-anchor="middle">Atomique os.replace()</text>
+
+            <!-- 5. FastAPI -->
+            <rect x="930" y="122" width="330" height="250" rx="22" fill="#eff6ff" stroke="#2563eb" stroke-width="3.2"/>
+            <circle cx="964" cy="158" r="18" fill="#2563eb"/><text x="964" y="164" fill="#fff" font-size="16" font-weight="900" text-anchor="middle">5</text>
+            <text x="1110" y="164" fill="#0f172a" font-size="20" font-weight="900" text-anchor="middle">FastAPI Serving :8000</text>
+            <text x="1095" y="192" fill="#475569" font-size="13.5" font-weight="700" text-anchor="middle">UID 10001 · Montage :ro · Hot-Reload st_mtime</text>
+            <rect x="952" y="210" width="286" height="40" rx="10" fill="#fff" stroke="#bfdbfe" stroke-width="1.5"/>
+            <text x="1095" y="235" fill="#2563eb" font-size="14" font-weight="800" text-anchor="middle">REST : /v1/predictions · /orders · /model</text>
+            <rect x="952" y="262" width="286" height="40" rx="10" fill="#fff" stroke="#a7f3d0" stroke-width="1.5"/>
+            <text x="1095" y="287" fill="#059669" font-size="14" font-weight="800" text-anchor="middle">Cockpit : /dashboard (4 Onglets + SSE)</text>
+            <rect x="952" y="314" width="286" height="40" rx="10" fill="#fff" stroke="#fde68a" stroke-width="1.5"/>
+            <text x="1095" y="339" fill="#d97706" font-size="14" font-weight="800" text-anchor="middle">Obs : /metrics · /summary · X-Trace-Id</text>
+
+            <!-- Animated Arrows -->
+            <line class="flow-line" x1="235" y1="205" x2="300" y2="122" stroke="#2563eb" stroke-width="3.2" marker-end="url(#ab)"/>
+            <line class="flow-line" x1="235" y1="285" x2="300" y2="365" stroke="#d97706" stroke-width="3.2" marker-end="url(#aa)"/>
+            <line class="flow-line" x1="535" y1="110" x2="610" y2="110" stroke="#2563eb" stroke-width="3.2" marker-end="url(#ab)"/>
+            <line class="flow-line" x1="740" y1="186" x2="740" y2="215" stroke="#059669" stroke-width="3.2" marker-end="url(#ag)"/>
+            <line class="flow-line" x1="850" y1="261" x2="925" y2="261" stroke="#059669" stroke-width="3.2" marker-end="url(#ag)"/>
+            <line class="flow-line" x1="535" y1="376" x2="925" y2="305" stroke="#d97706" stroke-width="3.2" marker-end="url(#aa)"/>
+            <path class="flow-line" d="M 1095 122 C 1095 8, 420 8, 420 36" fill="none" stroke="#2563eb" stroke-width="2.5" marker-end="url(#ab)"/>
+          </svg>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 4 : ÉTAPE 3 — CLEAN ARCHITECTURE (PORTS & ADAPTERS)       -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="3. Clean Arch">
+        <span class="pill-step anim">Étape 3 · Architecture Logicielle (Clean Architecture)</span>
+        <h2 class="anim d1">Inversion de Dépendances : Zéro Couplage Métier / Infra</h2>
+
+        <div class="split-visual">
+          <div class="anim d2">
+            <img class="nano-img" src="assets/clean_arch.jpg" alt="Clean Architecture Ports et Adapters" style="max-height:480px;" />
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div class="shape amber anim d2">
+              <div class="card-title" style="color:var(--amber);">1. Cœur Métier (<code class="mono">src/domain/</code>)</div>
+              <div class="kpi-sub"><code class="mono">OrderEntity · PredictionEntity · ModelEntity</code> — Python pur, 0 dépendance externe</div>
+            </div>
+            <div class="shape green anim d3">
+              <div class="card-title" style="color:var(--green);">2. Cas d'Usage (<code class="mono">etl/ · ml/ · orchestration/</code>)</div>
+              <div class="kpi-sub">Pipeline <code class="mono">scikit-learn</code> (<code class="mono">ColumnTransformer + LogisticRegression</code>), <code class="mono">RetrainingOrchestrator</code></div>
+            </div>
+            <div class="shape purple anim d4">
+              <div class="card-title" style="color:var(--purple);">3. Ports / Contrats (<code class="mono">infra/abstractions/</code>)</div>
+              <div class="kpi-sub"><code class="mono">OrderRepository · ModelRepository · PredictionStore · OrderMessageBroker</code></div>
+            </div>
+            <div class="shape blue anim d5">
+              <div class="card-title" style="color:var(--blue);">4. Adapters (<code class="mono">infra/ &amp; api/</code>)</div>
+              <div class="kpi-sub">Swap instantané via env : <strong>Memory/SQLite</strong> (Dev/Test) ⇄ <strong>PostgreSQL + RabbitMQ</strong> (Prod)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 5 : ÉTAPE 4 — WORKFLOW D'EXÉCUTION PAS-À-PAS              -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="4. Exécution">
+        <span class="pill-step anim">Étape 4 · Exécution Pas-à-Pas en Production</span>
+        <h2 class="anim d1">De <code class="mono" style="color:var(--blue);">docker compose up</code> au Réentraînement Automatique</h2>
+
+        <div class="anim d2" style="max-width:980px;margin:0 auto;width:100%;">
+          <img class="nano-img" src="assets/pipeline.jpg" alt="Workflow d'exécution End-to-End" style="max-height:330px;margin:0 auto;" />
+        </div>
+
+        <div class="grid-5 anim d3">
+          <div class="wf-card">
+            <span class="wf-num">1</span>
+            <div class="card-title">Infra Prête</div>
+            <div class="kpi-sub">PostgreSQL (<code class="mono">pg_isready</code>) &amp; RabbitMQ (<code class="mono">ping</code>)</div>
+          </div>
+          <div class="wf-card">
+            <span class="wf-num" style="background:var(--amber);">2</span>
+            <div class="card-title">ERP Live</div>
+            <div class="kpi-sub">Seed 11k → <code class="mono">/tmp/erp_seeded</code> → 5 cmd / 5s (<code class="mono">date.today()</code>)</div>
+          </div>
+          <div class="wf-card">
+            <span class="wf-num" style="background:var(--purple);">3</span>
+            <div class="card-title">Train Initial</div>
+            <div class="kpi-sub">ETL + MLflow + écriture atomique <code class="mono">os.replace()</code></div>
+          </div>
+          <div class="wf-card">
+            <span class="wf-num" style="background:var(--blue);">4</span>
+            <div class="card-title">Serving API</div>
+            <div class="kpi-sub">Routes non-bloquantes (<code class="mono">def</code> / <code class="mono">to_thread</code>) + hot-reload</div>
+          </div>
+          <div class="wf-card">
+            <span class="wf-num" style="background:var(--green);">5</span>
+            <div class="card-title">Boucle Airflow</div>
+            <div class="kpi-sub">DAG */2 min · Champion vs. Challenger (<code class="mono">AUC≥0.75, F1≥0.70</code>)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 6 : ÉTAPE 5 — STREAMING, COCKPIT & RÉSULTATS RÉELS        -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="5. Streaming & UI">
+        <span class="pill-step anim">Étape 5 · Streaming Temps Réel &amp; Résultats Mesurés</span>
+        <h2 class="anim d1">Cockpit Unifié 4 Onglets (<code class="mono">/dashboard</code>) &amp; Preuve Live</h2>
+
+        <div class="grid-2">
+          <!-- Big 4-Tab Cockpit Visual -->
+          <div class="shape anim d2" style="padding:0;overflow:hidden;background:#ffffff;">
+            <div style="background:var(--surface-alt);padding:0.75rem 1.1rem;border-bottom:1.5px solid var(--border);display:flex;align-items:center;gap:0.5rem;">
+              <span style="width:12px;height:12px;border-radius:50%;background:#e11d48;"></span>
+              <span style="width:12px;height:12px;border-radius:50%;background:#d97706;"></span>
+              <span style="width:12px;height:12px;border-radius:50%;background:#059669;"></span>
+              <span class="mono" style="font-size:0.86rem;color:var(--muted);font-weight:800;margin-left:0.5rem;">http://127.0.0.1:8000/dashboard</span>
+            </div>
+            <div style="padding:1.15rem;display:grid;grid-template-columns:1fr 1fr;gap:0.95rem;">
+              <div class="shape blue" style="padding:1.05rem;">
+                <div class="card-title" style="color:var(--blue);">1. Flux Logistique Live</div>
+                <div class="kpi-sub">RabbitMQ <code class="mono">pika</code> → SSE · Alertes OUI · Filtres</div>
+              </div>
+              <div class="shape" style="padding:1.05rem;">
+                <div class="card-title">2. Testeur d'Inférence</div>
+                <div class="kpi-sub">Presets · Jauge confiance · <code class="mono">X-Trace-Id</code></div>
+              </div>
+              <div class="shape green" style="padding:1.05rem;">
+                <div class="card-title" style="color:var(--green);">3. Monitoring &amp; Drift</div>
+                <div class="kpi-sub">HTTP RED · Histogramme 10 bins · Logs</div>
+              </div>
+              <div class="shape purple" style="padding:1.05rem;">
+                <div class="card-title" style="color:var(--purple);">4. Model Card &amp; Airflow</div>
+                <div class="kpi-sub">Seuils Champion · Progression réentraînement</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Giant Live Histogram & Scores SVG -->
+          <div class="svg-frame anim d3">
+            <svg viewBox="0 0 560 350" width="100%" height="auto">
+              <text x="16" y="30" fill="#0f172a" font-size="18" font-weight="900">Exécution Réelle Vérifiée (1 771 Prédictions)</text>
+
+              <rect x="16"  y="50" width="166" height="82" rx="14" fill="#ecfdf5" stroke="#059669" stroke-width="2.2"/>
+              <text x="99"  y="86" fill="#059669" font-size="26" font-weight="900" text-anchor="middle">0,9050</text>
+              <text x="99"  y="114" fill="#475569" font-size="13" font-weight="800" text-anchor="middle">ROC-AUC (≥ 0,75)</text>
+
+              <rect x="197" y="50" width="166" height="82" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2"/>
+              <text x="280" y="86" fill="#2563eb" font-size="26" font-weight="900" text-anchor="middle">0,7603</text>
+              <text x="280" y="114" fill="#475569" font-size="13" font-weight="800" text-anchor="middle">F1-Score (≥ 0,70)</text>
+
+              <rect x="378" y="50" width="166" height="82" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.2"/>
+              <text x="461" y="86" fill="#7c3aed" font-size="26" font-weight="900" text-anchor="middle">38 / 38</text>
+              <text x="461" y="114" fill="#475569" font-size="13" font-weight="800" text-anchor="middle">Runs Airflow Verts</text>
+
+              <text x="16" y="164" fill="#475569" font-size="13.5" font-weight="800">Distribution des probabilités (42,5% OUI · 57,5% NON · 5,31 ms moy.)</text>
+              <g transform="translate(16, 178)">
+                <rect class="bar-y" x="0"   y="8"  width="46" height="128" rx="7" fill="#38bdf8"/>
+                <rect class="bar-y" x="53"  y="78" width="46" height="58"  rx="7" fill="#38bdf8"/>
+                <rect class="bar-y" x="106" y="95" width="46" height="41"  rx="7" fill="#38bdf8"/>
+                <rect class="bar-y" x="159" y="100" width="46" height="36" rx="7" fill="#38bdf8"/>
+                <rect class="bar-y" x="212" y="110" width="46" height="26" rx="7" fill="#38bdf8"/>
+                <rect class="bar-y" x="265" y="108" width="46" height="28" rx="7" fill="#10b981"/>
+                <rect class="bar-y" x="318" y="98" width="46" height="38"  rx="7" fill="#10b981"/>
+                <rect class="bar-y" x="371" y="100" width="46" height="36" rx="7" fill="#10b981"/>
+                <rect class="bar-y" x="424" y="82" width="46" height="54"  rx="7" fill="#10b981"/>
+                <rect class="bar-y" x="477" y="76" width="46" height="60"  rx="7" fill="#10b981"/>
+                <text x="23"  y="156" fill="#475569" font-size="12.5" font-weight="800" text-anchor="middle">0.1</text>
+                <text x="129" y="156" fill="#475569" font-size="12.5" font-weight="800" text-anchor="middle">0.3</text>
+                <text x="235" y="156" fill="#475569" font-size="12.5" font-weight="800" text-anchor="middle">0.5</text>
+                <text x="341" y="156" fill="#475569" font-size="12.5" font-weight="800" text-anchor="middle">0.7</text>
+                <text x="500" y="156" fill="#475569" font-size="12.5" font-weight="800" text-anchor="middle">1.0</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 7 : ÉTAPE 6 — OBSERVABILITÉ 4 PILIERS                     -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="6. Monitoring">
+        <span class="pill-step anim">Étape 6 · Observabilité 4 Piliers (ADRs 0008–0011)</span>
+        <h2 class="anim d1">Un Seul Fil Conducteur : <code class="mono" style="color:var(--blue);">X-Trace-Id</code></h2>
+
+        <div class="split-visual">
+          <div class="anim d2">
+            <img class="nano-img" src="assets/observability.jpg" alt="Hub d'Observabilité 4 Piliers" style="max-height:470px;" />
+          </div>
+
+          <div class="grid-2" style="gap:0.95rem;">
+            <div class="shape blue anim d2">
+              <div class="card-title" style="color:var(--blue);">Métriques · Prometheus</div>
+              <div class="kpi-sub"><code class="mono">GET /metrics</code> (OpenAPI) · RED HTTP &amp; latences · 0 dépendance transitive</div>
+            </div>
+            <div class="shape purple anim d3">
+              <div class="card-title" style="color:var(--purple);">Traces · OpenTelemetry API</div>
+              <div class="kpi-sub">Spans <code class="mono">http.request</code> &amp; <code class="mono">ml.predict</code> · W3C <code class="mono">traceparent</code> · OTLP pluggable</div>
+            </div>
+            <div class="shape amber anim d4">
+              <div class="card-title" style="color:var(--amber);">Logs · Stdout <code class="mono">logfmt</code></div>
+              <div class="kpi-sub">Format semi-structuré + <code class="mono">TraceIdFilter</code> · Prêt Loki / Azure Log Analytics</div>
+            </div>
+            <div class="shape green anim d5">
+              <div class="card-title" style="color:var(--green);">Perf ML · MLflow + Prom</div>
+              <div class="kpi-sub">Gate offline Champion-Challenger + drift online (<code class="mono">OUI/NON</code> &amp; bins)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 8 : ÉTAPE 7 — CI/CD, SÉCURITÉ & RGPD                      -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="7. CI/CD & RGPD">
+        <span class="pill-step anim">Étape 7 · CI/CD, Choix Techniques &amp; RGPD (ADRs 0005, 0007, 0013)</span>
+        <h2 class="anim d1">Chaîne Automatisée GitFlow → GHCR &amp; Privacy by Design</h2>
+
+        <div class="svg-frame anim d2" style="padding:0.75rem;">
+          <svg viewBox="0 0 1240 130" width="100%" height="auto">
+            <defs><marker id="ap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#2563eb"/></marker></defs>
+            <rect x="12"  y="20" width="200" height="88" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+            <text x="112" y="56" fill="#0f172a" font-size="18" font-weight="900" text-anchor="middle">GitFlow</text>
+            <text x="112" y="84" fill="#475569" font-size="13.5" font-weight="700" text-anchor="middle">develop → release</text>
+
+            <rect x="258" y="20" width="215" height="88" rx="16" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+            <text x="365" y="56" fill="#0f172a" font-size="18" font-weight="900" text-anchor="middle">CI Qualité</text>
+            <text x="365" y="84" fill="#7c3aed" font-size="13.5" font-weight="800" text-anchor="middle">Ruff · Pylint · 37 Tests</text>
+
+            <rect x="518" y="20" width="215" height="88" rx="16" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+            <text x="625" y="56" fill="#0f172a" font-size="18" font-weight="900" text-anchor="middle">CI Docker Stack</text>
+            <text x="625" y="84" fill="#2563eb" font-size="13.5" font-weight="800" text-anchor="middle">compose.test + Airflow</text>
+
+            <rect x="778" y="20" width="215" height="88" rx="16" fill="#fffbeb" stroke="#d97706" stroke-width="2.5"/>
+            <text x="885" y="56" fill="#0f172a" font-size="18" font-weight="900" text-anchor="middle">Scan Trivy</text>
+            <text x="885" y="84" fill="#d97706" font-size="13.5" font-weight="800" text-anchor="middle">0 CVE OS · 0 CVE Venv</text>
+
+            <rect x="1038" y="20" width="190" height="88" rx="16" fill="#ecfdf5" stroke="#059669" stroke-width="3"/>
+            <text x="1133" y="56" fill="#059669" font-size="18" font-weight="900" text-anchor="middle">Release GHCR</text>
+            <text x="1133" y="84" fill="#0f172a" font-size="13.5" font-weight="800" text-anchor="middle">v1.0 → v1.1 → v1.2</text>
+
+            <line class="flow-line" x1="212" y1="64" x2="253" y2="64" stroke="#2563eb" stroke-width="3" marker-end="url(#ap)"/>
+            <line class="flow-line" x1="473" y1="64" x2="513" y2="64" stroke="#2563eb" stroke-width="3" marker-end="url(#ap)"/>
+            <line class="flow-line" x1="733" y1="64" x2="773" y2="64" stroke="#2563eb" stroke-width="3" marker-end="url(#ap)"/>
+            <line class="flow-line" x1="993" y1="64" x2="1033" y2="64" stroke="#2563eb" stroke-width="3" marker-end="url(#ap)"/>
+          </svg>
+        </div>
+
+        <div class="split-hero" style="grid-template-columns:1.15fr 0.85fr;">
+          <div class="grid-2" style="gap:0.9rem;">
+            <div class="shape green anim d3">
+              <div class="card-title" style="color:var(--green);">Zéro PII Directe (RGPD)</div>
+              <div class="kpi-sub">Aucun nom/email/IP · Pydantic <code class="mono">extra="forbid"</code> rejette en 422</div>
+            </div>
+            <div class="shape blue anim d3">
+              <div class="card-title" style="color:var(--blue);">Pseudonymisation (Art. 4.5)</div>
+              <div class="kpi-sub"><code class="mono">order_id</code> isolé de l'ERP · Effacement Art. 17 par suppression/hash</div>
+            </div>
+            <div class="shape amber anim d4">
+              <div class="card-title" style="color:var(--amber);">Durcissement Runtime</div>
+              <div class="kpi-sub">Non-root UID 10001/10002 · Volume <code class="mono">:ro</code> · DB interne · Key Vault</div>
+            </div>
+            <div class="shape purple anim d4">
+              <div class="card-title" style="color:var(--purple);">Choix Clés (13 ADRs)</div>
+              <div class="kpi-sub">PostgreSQL &gt; MongoDB (2015+) · Compose &gt; AKS · EU <code class="mono">francecentral</code></div>
+            </div>
+          </div>
+          <div class="anim d3">
+            <img class="nano-img" src="assets/security_finops.jpg" alt="Sécurité Cloud, RGPD et FinOps" style="max-height:290px;margin:0 auto;" />
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== -->
+      <!-- SLIDE 9 : ÉTAPE 8 — CLOUD AZURE & COÛTS FINOPS                  -->
+      <!-- =============================================================== -->
+      <section class="slide" data-step="8. Coûts Azure">
+        <span class="pill-step anim">Étape 8 · Plateforme Cloud Azure &amp; Coûts (ADRs 0003, 0012)</span>
+        <h2 class="anim d1">Stratégie FinOps : 0 $/mois en Free Tier &amp; 91 $ de Crédit</h2>
+
+        <div class="grid-2">
+          <div class="svg-frame anim d2">
+            <svg viewBox="0 0 580 360" width="100%" height="auto">
+              <text x="16" y="34" fill="#0f172a" font-size="18" font-weight="900">Coût Estimé vs. Crédit Étudiant Azure (91 $)</text>
+
+              <!-- 91$ Reference Line -->
+              <line x1="305" y1="54" x2="305" y2="296" stroke="#d97706" stroke-dasharray="7,5" stroke-width="2.5"/>
+              <rect x="314" y="48" width="160" height="28" rx="8" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+              <text x="394" y="67" fill="#b45309" font-size="13" font-weight="900" text-anchor="middle">Crédit Azure : 91 $</text>
+
+              <!-- Bar 1 -->
+              <text x="16" y="106" fill="#0f172a" font-size="15" font-weight="800">Scénario A · Free Tier (B2ats_v2 + P6 + PG B1ms)</text>
+              <rect class="bar-x" x="16" y="118" width="22" height="36" rx="8" fill="#059669"/>
+              <text x="50" y="142" fill="#059669" font-size="16" font-weight="900">0,00 $ / mois (750h + 2×P6 gratuits)</text>
+
+              <!-- Bar 2 -->
+              <text x="16" y="182" fill="#0f172a" font-size="15" font-weight="800">Scénario B · Démo Airflow Complète (B2s · 5 jours)</text>
+              <rect class="bar-x" x="16" y="194" width="44" height="36" rx="8" fill="#2563eb"/>
+              <text x="72" y="218" fill="#2563eb" font-size="16" font-weight="900">~5,85 $ total (6% du crédit)</text>
+
+              <!-- Bar 3 -->
+              <text x="16" y="258" fill="#0f172a" font-size="15" font-weight="800">Scénario B · 24/7 avec Airflow (B2s · 1 mois)</text>
+              <rect class="bar-x" x="16" y="270" width="128" height="36" rx="8" fill="#7c3aed"/>
+              <text x="156" y="294" fill="#7c3aed" font-size="16" font-weight="900">~34 $ / mois</text>
+
+              <text x="16" y="342" fill="#475569" font-size="13.5" font-weight="800">Scénario C · Production hors Free Tier (B2ms + D2s_v3) : ~106 – 221 $ / mois</text>
+            </svg>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+            <div class="shape green anim d2">
+              <div class="card-title" style="color:var(--green);">Free-Tier-First (0 $/mois)</div>
+              <div class="kpi-sub"><code class="mono">Standard_B2ats_v2</code> (AMD x64, 2 vCPU) + disque <code class="mono">P6 64 Go</code> + PostgreSQL <code class="mono">B1ms</code> + <code class="mono">retrain-daemon</code> léger.</div>
+            </div>
+            <div class="shape blue anim d3">
+              <div class="card-title" style="color:var(--blue);">Zéro Surcoût d'Outillage</div>
+              <div class="kpi-sub"><code class="mono">ghcr.io</code> + Cockpit 4 onglets + Prometheus <code class="mono">/metrics</code> économisent ~35 $/mois vs ACR + Grafana managé.</div>
+            </div>
+            <div class="shape amber anim d4">
+              <div class="card-title" style="color:var(--amber);">Garde-Fous FinOps</div>
+              <div class="kpi-sub">Infra éphémère (<code class="mono">terraform destroy</code>), auto-shutdown VM, et alertes budget Azure à <strong>15 $ / 40 $ / 70 $</strong>.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="footer">
+      <div class="controls">
+        <button type="button" class="nav-btn" onclick="go(idx - 1)">← Précédent</button>
+        <button type="button" class="nav-btn primary" onclick="go(idx + 1)">Suivant →</button>
+      </div>
+      <div class="mono" style="font-size:0.8rem;color:var(--muted);">Flèches ← / → · Espace · F (Plein écran)</div>
+      <div class="controls">
+        <button type="button" class="nav-btn" onclick="toggleFS()">Plein écran (F)</button>
+        <button type="button" class="nav-btn" onclick="window.print()">Exporter PDF</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const stepper = document.getElementById('stepper');
+    const counter = document.getElementById('counter');
+    const pfill = document.getElementById('pfill');
+    let idx = 0;
+
+    slides.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'step-btn';
+      btn.textContent = s.dataset.step || `Étape ${i + 1}`;
+      btn.onclick = () => go(i);
+      stepper.appendChild(btn);
+    });
+
+    function go(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      [...stepper.children].forEach((b, i) => {
+        b.classList.toggle('active', i === idx);
+        b.classList.toggle('done', i < idx);
+      });
+      counter.textContent = `${idx + 1} / ${slides.length}`;
+      pfill.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    }
+
+    function toggleFS() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); go(idx + 1); }
+      else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(idx - 1); }
+      else if (e.key === 'Home') go(0);
+      else if (e.key === 'End') go(slides.length - 1);
+      else if (e.key.toLowerCase() === 'f') toggleFS();
+    });
+
+    go(0);
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import time
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 
@@ -21,6 +21,7 @@ from src.core.observability import (
     HTTP_REQUEST_DURATION_SECONDS,
     HTTP_REQUESTS_TOTAL,
     extract_or_generate_trace_id,
+    record_recent_event,
     tracer,
 )
 from src.infra.abstractions.model_repository import ModelRepository
@@ -56,7 +57,7 @@ async def observability_middleware(request: Request, call_next):
         duration_seconds = time.perf_counter() - start
         route = request.scope.get("route")
         route_path = getattr(route, "path", request.url.path)
-        if route_path != "/metrics":
+        if route_path not in ("/metrics", "/v1/monitoring/summary", "/favicon.ico"):
             HTTP_REQUESTS_TOTAL.labels(
                 method=request.method,
                 path=route_path,
@@ -66,12 +67,21 @@ async def observability_middleware(request: Request, call_next):
                 method=request.method,
                 path=route_path,
             ).observe(duration_seconds)
+            duration_ms = duration_seconds * 1000
             logger.info(
                 "event=http_request method=%s path=%s status=%d duration_ms=%.2f",
                 request.method,
                 route_path,
                 status_code,
-                duration_seconds * 1000,
+                duration_ms,
+            )
+            record_recent_event(
+                source="api.http",
+                event="http_request",
+                message=(
+                    f"method={request.method} path={route_path} "
+                    f"status={status_code} duration_ms={duration_ms:.2f}"
+                ),
             )
         trace_id_var.reset(token)
 
@@ -96,6 +106,12 @@ app.include_router(streaming.router)
 async def root_redirect():
     """Redirect root URL to interactive Swagger UI documentation."""
     return RedirectResponse(url="/docs")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Return 204 No Content so browser favicon probes never pollute 404 error metrics."""
+    return Response(status_code=204)
 
 
 @app.post("/predict", response_model=Prediction, tags=["predictions"])
